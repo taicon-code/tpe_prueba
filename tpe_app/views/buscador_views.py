@@ -176,72 +176,62 @@ def _obtener_estado_actual(personal_id):
 
 @rol_requerido(*ROLES_OPERATIVOS)
 def buscador_dashboard(request):
-    """Dashboard para búsqueda unificada - búsqueda por CI, código SIM, nombre, apellidos"""
+    """Dashboard para búsqueda unificada - búsqueda por código SIM, paterno, materno, nombres y promoción"""
 
-    query     = request.GET.get('q', '').strip()
-    promocion = request.GET.get('promocion', '').strip()
+    codigo_sim = request.GET.get('codigo_sim', '').strip()
+    paterno    = request.GET.get('paterno', '').strip()
+    materno    = request.GET.get('materno', '').strip()
+    nombre     = request.GET.get('nombre', '').strip()
+    promocion  = request.GET.get('promocion', '').strip()
+    pm_id      = request.GET.get('pm_id', '').strip()
+
+    tiene_busqueda_pm = any([paterno, materno, nombre])
+    tiene_busqueda = any([codigo_sim, paterno, materno, nombre])
+
     personal_seleccionado = None
     historial = None
     estado = None
     resultados_pm = []
     resultados_sim = []
 
+    # Selección directa de un militar (ej. al hacer clic en una tarjeta)
+    if pm_id and pm_id.isdigit():
+        personal_seleccionado = PM.objects.filter(id=int(pm_id)).first()
+        if personal_seleccionado:
+            resultados_pm = [personal_seleccionado]
+            historial = _obtener_historial_completo(personal_seleccionado.id)
+            estado = _obtener_estado_actual(personal_seleccionado.id)
+            log_acceso(request, 'VIEW_HISTORIAL', objeto_tipo='PM',
+                       objeto_id=personal_seleccionado.id,
+                       detalle=f'{personal_seleccionado.paterno} {personal_seleccionado.nombre}')
+
     # Búsqueda por año de promoción (lista todos los militares de esa promoción)
-    if promocion and promocion.isdigit():
+    if not personal_seleccionado and promocion and promocion.isdigit() and not tiene_busqueda_pm:
         resultados_pm = list(
             PM.objects.filter(anio_promocion=int(promocion))
             .order_by('paterno', 'nombre')
         )
 
-    if query:
-        # Normalizamos el query: quitamos tildes y ñ → 'alarcón'→'ALARCON', 'siñani'→'SINANI'
-        q_norm = _normalizar(query)
+    # Búsqueda de PM por apellido paterno, apellido materno y/o nombres (combinados con AND)
+    if not personal_seleccionado and tiene_busqueda_pm:
+        filtro_pm = PM.objects.all()
+        if promocion and promocion.isdigit():
+            filtro_pm = filtro_pm.filter(anio_promocion=int(promocion))
+        if paterno:
+            filtro_pm = filtro_pm.annotate(
+                pat_norm=Collate(_campo_sin_n('paterno'), 'utf8mb4_general_ci')
+            ).filter(pat_norm__icontains=_normalizar(paterno))
+        if materno:
+            filtro_pm = filtro_pm.annotate(
+                mat_norm=Collate(_campo_sin_n('materno'), 'utf8mb4_general_ci')
+            ).filter(mat_norm__icontains=_normalizar(materno))
+        if nombre:
+            filtro_pm = filtro_pm.annotate(
+                nom_norm=Collate(_campo_sin_n('nombre'), 'utf8mb4_general_ci')
+            ).filter(nom_norm__icontains=_normalizar(nombre))
 
-        # 1. Intentar búsqueda por CI exacto (es muy específico)
         resultados_pm = list(
-            PM.objects.filter(ci__iexact=query).distinct()[:20]
-        )
-
-        # 2. Si no hay resultados por CI, verificar si es búsqueda por "apellido_paterno, apellido_materno"
-        if not resultados_pm and ',' in query:
-            partes = [p.strip() for p in query.split(',', 1)]
-            if len(partes) == 2:
-                ap, am = partes
-                ap_norm = _normalizar(ap) if ap else ''
-                am_norm = _normalizar(am) if am else ''
-
-                filtro = PM.objects
-                if ap_norm:
-                    filtro = filtro.annotate(
-                        pat_norm=Collate(_campo_sin_n('paterno'), 'utf8mb4_general_ci')
-                    ).filter(pat_norm__icontains=ap_norm)
-                if am_norm:
-                    filtro = filtro.annotate(
-                        mat_norm=Collate(_campo_sin_n('materno'), 'utf8mb4_general_ci')
-                    ).filter(mat_norm__icontains=am_norm)
-
-                resultados_pm = list(filtro.distinct()[:20])
-
-        # 3. Si aún no hay resultados, buscar por nombre/apellido normalizando (búsqueda general)
-        if not resultados_pm:
-            resultados_pm = list(
-                PM.objects.annotate(
-                    pat_norm=Collate(_campo_sin_n('paterno'), 'utf8mb4_general_ci'),
-                    nom_norm=Collate(_campo_sin_n('nombre'),  'utf8mb4_general_ci'),
-                    mat_norm=Collate(_campo_sin_n('materno'), 'utf8mb4_general_ci'),
-                ).filter(
-                    Q(pat_norm__icontains=q_norm) |
-                    Q(nom_norm__icontains=q_norm) |
-                    Q(mat_norm__icontains=q_norm)
-                ).distinct()[:20]
-            )
-
-        resultados_sim = list(
-            SIM.objects.filter(
-                Q(codigo__icontains=query) |
-                Q(resumen__icontains=query) |
-                Q(objeto__icontains=query)
-            ).prefetch_related('abogados', 'militares').distinct()[:20]
+            filtro_pm.order_by('paterno', 'materno', 'nombre').distinct()[:20]
         )
 
         # Si hay exactamente 1 PM, mostrar su historial completo
@@ -253,10 +243,25 @@ def buscador_dashboard(request):
                        objeto_id=personal_seleccionado.id,
                        detalle=f'{personal_seleccionado.paterno} {personal_seleccionado.nombre}')
 
-        log_acceso(request, 'SEARCH', detalle=query[:200])
+    # Búsqueda de SIM por código SIM
+    if codigo_sim:
+        resultados_sim = list(
+            SIM.objects.filter(codigo__icontains=codigo_sim)
+            .prefetch_related('abogados', 'militares')
+            .distinct()[:20]
+        )
+
+    if tiene_busqueda:
+        detalle_log = ' | '.join(
+            f'{k}={v}' for k, v in [
+                ('sim', codigo_sim), ('paterno', paterno),
+                ('materno', materno), ('nombre', nombre)
+            ] if v
+        )
+        log_acceso(request, 'SEARCH', detalle=detalle_log[:200])
 
     # Si hay búsqueda por promoción y exactamente 1 resultado, también mostrar historial
-    if promocion and promocion.isdigit() and len(resultados_pm) == 1:
+    if promocion and promocion.isdigit() and len(resultados_pm) == 1 and not personal_seleccionado:
         personal_seleccionado = resultados_pm[0]
         historial = _obtener_historial_completo(personal_seleccionado.id)
         estado = _obtener_estado_actual(personal_seleccionado.id)
@@ -267,7 +272,12 @@ def buscador_dashboard(request):
         sumarios_con_docs = _agrupar_actuados_por_sumario(historial, personal_seleccionado)
 
     context = {
-        'query': query,
+        'codigo_sim': codigo_sim,
+        'paterno': paterno,
+        'materno': materno,
+        'nombre': nombre,
+        'tiene_busqueda': tiene_busqueda,
+        'pm_id': pm_id,
         'promocion': promocion,
         'resultados_pm': resultados_pm,
         'resultados_sim': resultados_sim,
