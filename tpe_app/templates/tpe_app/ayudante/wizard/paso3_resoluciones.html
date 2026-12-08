@@ -128,6 +128,9 @@
                     </div>
                 </div>
 
+                <!-- Sección MEMORÁNDUM RES (opcional) -->
+                {% include 'tpe_app/ayudante/wizard/_memo_block.html' with prefix='res' memo=res_memo %}
+
             </div>
         </div>
 
@@ -216,8 +219,13 @@
                     </div>
                 </div>
 
+                <!-- Sección MEMORÁNDUM RR (opcional) -->
+                {% include 'tpe_app/ayudante/wizard/_memo_block.html' with prefix='rr' memo=rr_memo %}
+
             </div>
         </div>
+
+        {% include 'tpe_app/ayudante/wizard/_estado_pm_block.html' %}
 
         <div class="d-flex justify-content-between mt-4">
             <div class="d-flex gap-2">

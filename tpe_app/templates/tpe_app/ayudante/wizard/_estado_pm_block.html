@@ -1,0 +1,54 @@
+<!-- Ajuste manual de estado y fase individual (PM_SIM) y recalculo del SIM total -->
+{% if pm_sim %}
+<div class="card mb-3 border-warning">
+    <div class="card-header bg-warning bg-opacity-10 d-flex justify-content-between align-items-center">
+        <div>
+            <strong><i class="bi bi-sliders me-2 text-warning"></i>Estado y Fase Individual del Militar</strong>
+            <small class="d-block text-muted">
+                Militar: <strong>{{ pm_sim.get_estado_display }}</strong> / {{ pm_sim.get_fase_display }}
+                &nbsp;|&nbsp;
+                Sumario total ({{ sim.codigo }}): <strong>{{ sim.get_estado_display }}</strong> / {{ sim.get_fase_display }}
+            </small>
+        </div>
+        <div class="form-check form-switch ms-auto mb-0">
+            <input class="form-check-input" type="checkbox" id="toggle-estado-pm"
+                   name="ajustar_estado_pm" value="1">
+            <label class="form-check-label" for="toggle-estado-pm">Ajustar manualmente</label>
+        </div>
+    </div>
+    <div class="card-body" id="seccion-estado-pm" style="display:none;">
+        <p class="text-muted small mb-2">
+            Al guardar, se actualizará el estado y fase de este militar y se recalculará automáticamente el estado y fase del sumario total.
+        </p>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">Estado Individual</label>
+                <select name="pm_estado" class="form-select form-select-sm">
+                    {% for val, label in estado_choices %}
+                        <option value="{{ val }}" {% if val == pm_sim.estado %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">Fase Individual</label>
+                <select name="pm_fase" class="form-select form-select-sm">
+                    {% for val, label in fase_choices %}
+                        <option value="{{ val }}" {% if val == pm_sim.fase %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+(function() {
+    const chk = document.getElementById('toggle-estado-pm');
+    const sec = document.getElementById('seccion-estado-pm');
+    if (chk && sec) {
+        chk.addEventListener('change', function() {
+            sec.style.display = this.checked ? '' : 'none';
+        });
+    }
+})();
+</script>
+{% endif %}

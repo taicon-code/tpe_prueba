@@ -1,4 +1,4 @@
-<!-- Bloque de notificación reutilizable. Requiere: prefix -->
+<!-- Bloque de notificación reutilizable. Requiere: prefix. Opcional: notif -->
 <div class="card bg-light mt-3">
     <div class="card-header bg-info text-white">
         <h6 class="mb-0"><i class="bi bi-bell me-1"></i>Datos de Notificación (opcional)</h6>
@@ -9,25 +9,28 @@
                 <label class="form-label">Tipo de Notificación</label>
                 <select name="{{ prefix }}_notif_tipo" class="form-select">
                     <option value="">— Sin notificación —</option>
-                    <option value="FIRMA">Firma</option>
-                    <option value="EDICTO">Edicto</option>
-                    <option value="CEDULON">Cedulón</option>
+                    <option value="FIRMA" {% if notif.tipo == 'FIRMA' %}selected{% endif %}>Firma</option>
+                    <option value="EDICTO" {% if notif.tipo == 'EDICTO' %}selected{% endif %}>Edicto</option>
+                    <option value="CEDULON" {% if notif.tipo == 'CEDULON' %}selected{% endif %}>Cedulón</option>
                 </select>
             </div>
             <div class="col-md-8">
                 <label class="form-label">Notificado a</label>
                 <input type="text" name="{{ prefix }}_notif_notificado_a" class="form-control"
-                       placeholder="Persona / dirección">
+                       placeholder="Persona / dirección"
+                       value="{{ notif.notificado_a|default:'' }}">
             </div>
         </div>
         <div class="row g-3 mt-1">
             <div class="col-md-4">
                 <label class="form-label">Fecha</label>
-                <input type="date" name="{{ prefix }}_notif_fecha" class="form-control">
+                <input type="date" name="{{ prefix }}_notif_fecha" class="form-control"
+                       value="{{ notif.fecha|date:'Y-m-d'|default:'' }}">
             </div>
             <div class="col-md-4">
                 <label class="form-label">Hora</label>
-                <input type="time" name="{{ prefix }}_notif_hora" class="form-control">
+                <input type="time" name="{{ prefix }}_notif_hora" class="form-control"
+                       value="{{ notif.hora|time:'H:i'|default:'' }}">
             </div>
         </div>
     </div>

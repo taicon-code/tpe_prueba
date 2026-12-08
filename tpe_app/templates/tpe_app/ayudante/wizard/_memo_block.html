@@ -1,0 +1,26 @@
+<!-- Bloque de memorándum reutilizable. Requiere: prefix. Opcional: memo, block_id, hidden_by_default -->
+<div class="card bg-white mt-3" {% if block_id %}id="{{ block_id }}"{% endif %} {% if hidden_by_default and not memo %}style="display:none;"{% endif %}>
+    <div class="card-header bg-warning text-dark">
+        <h6 class="mb-0"><i class="bi bi-file-earmark-check me-1"></i>Datos de Memorándum (opcional)</h6>
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">N° Memorándum</label>
+                <input type="text" name="{{ prefix }}_memo_numero" class="form-control"
+                       placeholder="Ej: SPRODA-2026-001"
+                       value="{{ memo.numero|default:'' }}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Fecha Memorándum</label>
+                <input type="date" name="{{ prefix }}_memo_fecha" class="form-control"
+                       value="{{ memo.fecha|date:'Y-m-d'|default:'' }}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Fecha Entrega</label>
+                <input type="date" name="{{ prefix }}_memo_fecha_entrega" class="form-control"
+                       value="{{ memo.fecha_entrega|date:'Y-m-d'|default:'' }}">
+            </div>
+        </div>
+    </div>
+</div>

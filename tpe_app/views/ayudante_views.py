@@ -775,6 +775,47 @@ def ayudante_wizard_paso2b(request, sim_id):
     })
 
 
+def _guardar_memorandum_wizard(request, prefix, resolucion=None, autotpe=None):
+    """Crea o actualiza un Memorándum vinculado a una Resolución o AUTOTPE.
+    Retorna True si hubo error de validación, False si todo estuvo bien.
+    """
+    numero = request.POST.get(f'{prefix}_memo_numero', '').strip()
+    fecha = request.POST.get(f'{prefix}_memo_fecha') or None
+    fecha_entrega = request.POST.get(f'{prefix}_memo_fecha_entrega') or None
+
+    if not numero:
+        return False
+
+    if not fecha:
+        messages.error(request, 'Debe ingresar la fecha del Memorándum.')
+        return True
+
+    lookup = {'resolucion': resolucion} if resolucion is not None else {'autotpe': autotpe}
+    Memorandum.objects.update_or_create(
+        **lookup,
+        defaults={
+            'numero': numero,
+            'fecha': fecha,
+            'fecha_entrega': fecha_entrega,
+        },
+    )
+    return False
+
+
+def _aplicar_estado_fase_individual(request, sim, pm):
+    """Aplica ajuste manual de estado y fase individual (PM_SIM) y recalcula el SIM."""
+    if request.POST.get('ajustar_estado_pm') != '1':
+        return
+    nuevo_estado = request.POST.get('pm_estado', '').strip()
+    nueva_fase = request.POST.get('pm_fase', '').strip()
+    estados_validos = {c[0] for c in SIM.ESTADO_CHOICES}
+    fases_validas = {c[0] for c in SIM.FASE_CHOICES}
+    if nuevo_estado in estados_validos and nueva_fase in fases_validas:
+        sim.actualizar_fase_involucrados(fase=nueva_fase, estado=nuevo_estado, pm=pm)
+    else:
+        messages.warning(request, 'Estado o fase individual no válidos; no se aplicó el ajuste manual.')
+
+
 @rol_requerido('AYUDANTE')
 def ayudante_wizard_paso3(request, sim_id, pm_id=None):
     """PASO 3 — Primera Resolución + RR opcional (para un militar específico)"""
@@ -792,12 +833,13 @@ def ayudante_wizard_paso3(request, sim_id, pm_id=None):
 
     res_existente = Resolucion.objects.filter(sim=sim, pm=pm, instancia='PRIMERA').first()
     rr_existente = Resolucion.objects.filter(sim=sim, pm=pm, instancia='RECONSIDERACION').first()
+    pm_sim = PM_SIM.objects.filter(sim=sim, pm=pm).first()
 
     if request.method == 'POST':
         action = request.POST.get('action', 'save')
 
         if action == 'skip':
-            return redirect('ayudante_wizard_paso4', sim_id=sim.pk)
+            return redirect('ayudante_wizard_paso4', sim_id=sim.pk, pm_id=pm.pk)
 
         guardar_res = request.POST.get('guardar_res') == '1'
         guardar_rr = request.POST.get('guardar_rr') == '1'
@@ -819,7 +861,6 @@ def ayudante_wizard_paso3(request, sim_id, pm_id=None):
                     res_notif_tipo = request.POST.get('res_notif_tipo')
                     if res_notif_tipo:
                         try:
-                            # Eliminar notificación anterior si existe
                             if hasattr(res, 'notificacion') and res.notificacion:
                                 res.notificacion.delete()
                         except Exception as e:
@@ -833,6 +874,9 @@ def ayudante_wizard_paso3(request, sim_id, pm_id=None):
                             hora=request.POST.get('res_notif_hora') or None
                         )
                         notif.save()
+
+                    if _guardar_memorandum_wizard(request, 'res', resolucion=res):
+                        errores = True
 
                     if res_notif_tipo:
                         sim.actualizar_fase_involucrados(fase='EN_ESPERA_RR', pm=pm)
@@ -849,12 +893,12 @@ def ayudante_wizard_paso3(request, sim_id, pm_id=None):
                         rr.pm = res_existente.pm
                         rr.resolucion_origen = res_existente
                         rr.save()
+                        rr_existente = rr
 
                         # Guardar notificación RR si se proporciona
                         rr_notif_tipo = request.POST.get('rr_notif_tipo')
                         if rr_notif_tipo:
                             try:
-                                # Eliminar notificación anterior si existe
                                 if hasattr(rr, 'notificacion') and rr.notificacion:
                                     rr.notificacion.delete()
                             except Exception as e:
@@ -869,11 +913,15 @@ def ayudante_wizard_paso3(request, sim_id, pm_id=None):
                             )
                             notif.save()
 
+                        if _guardar_memorandum_wizard(request, 'rr', resolucion=rr):
+                            errores = True
+
                         sim.actualizar_fase_involucrados(fase='2DA_RESOLUCION', pm=rr.pm)
                     else:
                         errores = True
 
                 if not errores:
+                    _aplicar_estado_fase_individual(request, sim, pm)
                     messages.success(request, 'Resoluciones guardadas correctamente.')
                     return redirect('ayudante_wizard_paso4', sim_id=sim.pk, pm_id=pm.pk)
 
@@ -895,7 +943,7 @@ def ayudante_wizard_paso3(request, sim_id, pm_id=None):
     # Obtener otros militares para el botón "Siguiente"
     otros_militares = sim.militares.exclude(id=pm.id).order_by('paterno', 'nombre')
 
-    # Notificaciones existentes para pre-poblar los campos del template
+    # Notificaciones y memorándums existentes para pre-poblar los campos del template
     try:
         res_notif = res_existente.notificacion if res_existente else None
     except Exception:
@@ -904,16 +952,23 @@ def ayudante_wizard_paso3(request, sim_id, pm_id=None):
         rr_notif = rr_existente.notificacion if rr_existente else None
     except Exception:
         rr_notif = None
+    res_memo = res_existente.memorandums.first() if res_existente else None
+    rr_memo = rr_existente.memorandums.first() if rr_existente else None
 
     return render(request, 'tpe_app/ayudante/wizard/paso3_resoluciones.html', {
         'sim': sim,
         'pm': pm,
+        'pm_sim': pm_sim,
         'res_form': res_form,
         'rr_form': rr_form,
         'res_existente': res_existente,
         'rr_existente': rr_existente,
         'res_notif': res_notif,
         'rr_notif': rr_notif,
+        'res_memo': res_memo,
+        'rr_memo': rr_memo,
+        'estado_choices': SIM.ESTADO_CHOICES,
+        'fase_choices': SIM.FASE_CHOICES,
         'otros_militares': otros_militares,
         'paso_actual': 3,
         'total_pasos': 4,
@@ -942,6 +997,13 @@ def ayudante_wizard_paso4(request, sim_id, pm_id=None):
     raee_existente       = ActuadoTSP.objects.filter(sim=sim, instancia='RAEE').first()
     nulidad_existente    = ActuadoTSP.objects.filter(sim=sim, instancia='NULIDAD').first()
     autotsp_existente    = ActuadoTSP.objects.filter(sim=sim, instancia='AUTO_TSP').first()
+    pm_sim               = PM_SIM.objects.filter(sim=sim, pm=pm).first()
+
+    # Auto TPE en edición (si se seleccionó uno de la tabla)
+    edit_auto_id = request.POST.get('edit_autotpe_id') or request.GET.get('edit_auto')
+    auto_editar = None
+    if edit_auto_id:
+        auto_editar = get_object_or_404(AUTOTPE, pk=edit_auto_id, sim=sim, pm=pm)
 
     # Obtener otros militares para el botón "Siguiente"
     otros_militares = sim.militares.exclude(id=pm.id).order_by('paterno', 'nombre')
@@ -978,14 +1040,13 @@ def ayudante_wizard_paso4(request, sim_id, pm_id=None):
 
         guardar_autotpe   = request.POST.get('guardar_autotpe') == '1'
         guardar_apelacion = request.POST.get('guardar_apelacion') == '1'
-        # Siempre crea un NUEVO auto (no edita existente)
 
         guardar_rap_tsp   = request.POST.get('guardar_rap_tsp') == '1'
         guardar_raee      = request.POST.get('guardar_raee') == '1'
         guardar_nulidad   = request.POST.get('guardar_nulidad') == '1'
         guardar_autotsp   = request.POST.get('guardar_autotsp') == '1'
 
-        autotpe_form   = WizardAUTOTPEForm(request.POST if guardar_autotpe else None, prefix='autotpe')
+        autotpe_form   = WizardAUTOTPEForm(request.POST if guardar_autotpe else None, instance=auto_editar, prefix='autotpe')
         apelacion_form = WizardRAPForm(request.POST if guardar_apelacion else None,      instance=apelacion_existente, prefix='apelacion', sim=sim)
         rap_tsp_form   = WizardActuadoTSPForm(request.POST if guardar_rap_tsp else None, instance=rap_tsp_existente,   prefix='rap_tsp',   sim=sim)
         raee_form      = WizardActuadoTSPForm(request.POST if guardar_raee else None,    instance=raee_existente,      prefix='raee',       sim=sim)
@@ -1005,22 +1066,17 @@ def ayudante_wizard_paso4(request, sim_id, pm_id=None):
 
                         autotpe_notif_tipo = request.POST.get('autotpe_notif_tipo', '').strip()
                         if autotpe_notif_tipo:
-                            Notificacion.objects.create(
+                            Notificacion.objects.update_or_create(
                                 autotpe=auto,
-                                tipo=autotpe_notif_tipo,
-                                notificado_a=request.POST.get('autotpe_notif_notificado_a', '').strip(),
-                                fecha=request.POST.get('autotpe_notif_fecha') or None,
-                                hora=request.POST.get('autotpe_notif_hora') or None,
+                                defaults={
+                                    'tipo': autotpe_notif_tipo,
+                                    'notificado_a': request.POST.get('autotpe_notif_notificado_a', '').strip(),
+                                    'fecha': request.POST.get('autotpe_notif_fecha') or None,
+                                    'hora': request.POST.get('autotpe_notif_hora') or None,
+                                },
                             )
-                        if auto.tipo == 'AUTO_EJECUTORIA':
-                            autotpe_memo_numero = request.POST.get('autotpe_memo_numero', '').strip()
-                            if autotpe_memo_numero:
-                                Memorandum.objects.create(
-                                    autotpe=auto,
-                                    numero=autotpe_memo_numero,
-                                    fecha=request.POST.get('autotpe_memo_fecha') or None,
-                                    fecha_entrega=request.POST.get('autotpe_memo_fecha_entrega') or None,
-                                )
+                        if _guardar_memorandum_wizard(request, 'autotpe', autotpe=auto):
+                            errores = True
                     else:
                         errores = True
 
@@ -1078,7 +1134,10 @@ def ayudante_wizard_paso4(request, sim_id, pm_id=None):
                             sim.actualizar_fase_involucrados(fase='RECIBIDO_TSP', estado='CUMPLIMIENTO_EN_TPE', pm=pm)
 
                 if not errores:
+                    _aplicar_estado_fase_individual(request, sim, pm)
                     messages.success(request, 'Documentos guardados correctamente.')
+                    if guardar_autotpe and not (guardar_apelacion or guardar_rap_tsp or guardar_raee or guardar_nulidad or guardar_autotsp):
+                        return redirect('ayudante_wizard_paso4', sim_id=sim.pk, pm_id=pm.pk)
                     if otros_militares.exists():
                         return redirect('ayudante_wizard_paso2b', sim_id=sim.pk)
                     else:
@@ -1091,7 +1150,7 @@ def ayudante_wizard_paso4(request, sim_id, pm_id=None):
             messages.error(request, 'Por favor corrija los errores en los formularios activos.')
 
     else:
-        autotpe_form   = WizardAUTOTPEForm(prefix='autotpe')
+        autotpe_form   = WizardAUTOTPEForm(instance=auto_editar, prefix='autotpe')
         apelacion_form = WizardRAPForm(instance=apelacion_existente,      prefix='apelacion', sim=sim)
         rap_tsp_form   = WizardActuadoTSPForm(instance=rap_tsp_existente, prefix='rap_tsp',   sim=sim)
         raee_form      = WizardActuadoTSPForm(instance=raee_existente,    prefix='raee',      sim=sim)
@@ -1102,11 +1161,21 @@ def ayudante_wizard_paso4(request, sim_id, pm_id=None):
     autotpe_form.fields['pm'].queryset = PM.objects.filter(id=pm.id)
     autotpe_form.fields['pm'].initial = pm
 
+    try:
+        autotpe_notif = auto_editar.notificacion if auto_editar else None
+    except Exception:
+        autotpe_notif = None
+    autotpe_memo = auto_editar.memorandums.first() if auto_editar else None
+
     return render(request, 'tpe_app/ayudante/wizard/paso4_autos.html', {
         'sim': sim,
         'pm': pm,
+        'pm_sim': pm_sim,
         'autotpe_form': autotpe_form,
         'autotpes_existentes': autotpes_existentes,
+        'auto_editar': auto_editar,
+        'autotpe_notif': autotpe_notif,
+        'autotpe_memo': autotpe_memo,
         'apelacion_form': apelacion_form,
         'rap_tsp_form': rap_tsp_form,
         'raee_form': raee_form,
@@ -1117,6 +1186,8 @@ def ayudante_wizard_paso4(request, sim_id, pm_id=None):
         'raee_existente': raee_existente,
         'nulidad_existente': nulidad_existente,
         'autotsp_existente': autotsp_existente,
+        'estado_choices': SIM.ESTADO_CHOICES,
+        'fase_choices': SIM.FASE_CHOICES,
         'otros_militares': otros_militares,
         'paso_actual': 4,
         'total_pasos': 4,
@@ -1128,25 +1199,47 @@ def ayudante_wizard_resumen(request, sim_id):
     """Vista de resumen final del wizard. Permite corrección manual de estado/fase."""
     sim = get_object_or_404(SIM.objects.prefetch_related('militares'), pk=sim_id)
 
-    if request.method == 'POST' and request.POST.get('accion') == 'corregir_estado':
-        nuevo_estado = request.POST.get('estado', '').strip()
-        nueva_fase   = request.POST.get('fase', '').strip()
+    if request.method == 'POST':
+        accion = request.POST.get('accion')
         estados_validos = [c[0] for c in SIM.ESTADO_CHOICES]
         fases_validas   = [c[0] for c in SIM.FASE_CHOICES]
-        if nuevo_estado in estados_validos and nueva_fase in fases_validas:
-            sim.actualizar_fase_involucrados(fase=nueva_fase, estado=nuevo_estado)
-            messages.success(request, f'Estado y fase del SIM {sim.codigo} actualizados correctamente.')
-        else:
-            messages.error(request, 'Valor de estado o fase no válido.')
-        return redirect('ayudante_wizard_resumen', sim_id=sim.pk)
+
+        if accion == 'corregir_estado':
+            nuevo_estado = request.POST.get('estado', '').strip()
+            nueva_fase   = request.POST.get('fase', '').strip()
+            if nuevo_estado in estados_validos and nueva_fase in fases_validas:
+                sim.actualizar_fase_involucrados(fase=nueva_fase, estado=nuevo_estado)
+                messages.success(request, f'Estado y fase del SIM {sim.codigo} actualizados correctamente.')
+            else:
+                messages.error(request, 'Valor de estado o fase no válido.')
+            return redirect('ayudante_wizard_resumen', sim_id=sim.pk)
+
+        if accion == 'corregir_estado_pm':
+            pm_id = request.POST.get('pm_id')
+            nuevo_estado = request.POST.get('estado', '').strip()
+            nueva_fase   = request.POST.get('fase', '').strip()
+            pm_obj = get_object_or_404(PM, pk=pm_id, pm_sim__sim=sim)
+            if nuevo_estado in estados_validos and nueva_fase in fases_validas:
+                sim.actualizar_fase_involucrados(fase=nueva_fase, estado=nuevo_estado, pm=pm_obj)
+                sim.refresh_from_db()
+                messages.success(
+                    request,
+                    f'Estado/fase de {pm_obj} actualizados. Sumario {sim.codigo}: '
+                    f'{sim.get_estado_display()} / {sim.get_fase_display()}.'
+                )
+            else:
+                messages.error(request, 'Valor de estado o fase individual no válido.')
+            return redirect('ayudante_wizard_resumen', sim_id=sim.pk)
 
     resoluciones    = Resolucion.objects.filter(sim=sim).order_by('fecha')
     autos_tpe       = AUTOTPE.objects.filter(sim=sim).order_by('fecha')
     apelaciones_tsp = ApelacionTSP.objects.filter(sim=sim).order_by('fecha_presentacion')
     actuados_tsp    = ActuadoTSP.objects.filter(sim=sim).order_by('fecha')
+    pm_sims         = sim.pm_sim_set.select_related('pm').order_by('pm__paterno', 'pm__nombre')
 
     return render(request, 'tpe_app/ayudante/wizard/resumen.html', {
         'sim': sim,
+        'pm_sims': pm_sims,
         'resoluciones': resoluciones,
         'autos_tpe': autos_tpe,
         'apelaciones_tsp': apelaciones_tsp,

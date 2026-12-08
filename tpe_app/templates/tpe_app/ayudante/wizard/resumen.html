@@ -171,8 +171,63 @@
         </div>
         <div class="collapse" id="panelCorreccion">
             <div class="card-body">
+                {% if pm_sims %}
+                <h6 class="fw-semibold mb-2">Estado y Fase Individual por Militar</h6>
+                <p class="text-muted small mb-2">
+                    Al actualizar un militar, el estado y fase del sumario total ({{ sim.codigo }}) se recalcularán automáticamente.
+                </p>
+                <div class="table-responsive mb-4">
+                    <table class="table table-sm table-bordered align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Militar</th>
+                                <th>Estado Individual</th>
+                                <th>Fase Individual</th>
+                                <th class="text-end">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ps in pm_sims %}
+                            <tr>
+                                <td>
+                                    <strong>{{ ps.pm.grado }} {{ ps.pm.paterno }}</strong>, {{ ps.pm.nombre }}
+                                    <br><small class="text-muted">CI: {{ ps.pm.ci }}</small>
+                                </td>
+                                <td>
+                                    <select name="estado" form="form-pm-{{ ps.pm.pk }}" class="form-select form-select-sm">
+                                        {% for val, label in estado_choices %}
+                                            <option value="{{ val }}" {% if val == ps.estado %}selected{% endif %}>{{ label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td>
+                                    <select name="fase" form="form-pm-{{ ps.pm.pk }}" class="form-select form-select-sm">
+                                        {% for val, label in fase_choices %}
+                                            <option value="{{ val }}" {% if val == ps.fase %}selected{% endif %}>{{ label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td class="text-end">
+                                    <form id="form-pm-{{ ps.pm.pk }}" method="post" class="d-inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="accion" value="corregir_estado_pm">
+                                        <input type="hidden" name="pm_id" value="{{ ps.pm.pk }}">
+                                        <button type="submit" class="btn btn-warning btn-sm">
+                                            <i class="bi bi-check-lg me-1"></i>Guardar
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <hr>
+                {% endif %}
+
+                <h6 class="fw-semibold mb-2">Aplicar a todo el Sumario</h6>
                 <p class="text-muted small mb-3">
-                    Usa esta opción para corregir el estado y fase de sumarios históricos que no siguieron el flujo automático.
+                    Usa esta opción para corregir el estado y fase de todos los involucrados activos a la vez.
                 </p>
                 <form method="post">
                     {% csrf_token %}
@@ -195,8 +250,8 @@
                             </select>
                         </div>
                         <div class="col-md-2 d-flex align-items-end">
-                            <button type="submit" class="btn btn-warning btn-sm w-100">
-                                <i class="bi bi-check-lg me-1"></i>Guardar
+                            <button type="submit" class="btn btn-outline-warning btn-sm w-100">
+                                <i class="bi bi-check-lg me-1"></i>Aplicar
                             </button>
                         </div>
                     </div>

@@ -72,15 +72,21 @@
                             <th>Fecha</th>
                             <th>Tipo</th>
                             <th>Parte Resolutiva</th>
+                            <th class="text-end">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for a in autotpes_existentes %}
-                        <tr>
+                        <tr class="{% if auto_editar and auto_editar.pk == a.pk %}table-warning{% endif %}">
                             <td>{{ a.numero|default:"S/N" }}</td>
                             <td>{{ a.fecha|date:"d/m/Y"|default:"—" }}</td>
                             <td><span class="badge bg-secondary">{{ a.get_tipo_display }}</span></td>
                             <td><small>{{ a.texto|default:"—"|truncatechars:80 }}</small></td>
+                            <td class="text-end">
+                                <a href="?edit_auto={{ a.pk }}" class="btn btn-outline-primary btn-sm">
+                                    <i class="bi bi-pencil-square me-1"></i>Editar
+                                </a>
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -90,14 +96,22 @@
                 {% endif %}
 
                 <!-- Botón para agregar nuevo auto -->
-                <button type="button" class="btn btn-outline-secondary btn-sm mb-2" id="btn-nuevo-autotpe">
+                <button type="button" class="btn btn-outline-secondary btn-sm mb-2" id="btn-nuevo-autotpe"
+                        {% if auto_editar %}style="display:none;"{% endif %}>
                     <i class="bi bi-plus-circle me-1"></i>Agregar Auto TPE
                 </button>
 
-                <!-- Formulario nuevo auto (oculto por defecto) -->
-                <div id="seccion-autotpe" style="display:none;" class="border rounded p-3 bg-light">
-                    <h6 class="text-secondary mb-3">Nuevo Auto TPE</h6>
-                    <input type="hidden" name="guardar_autotpe" value="0" id="hidden-guardar-autotpe">
+                <!-- Formulario nuevo / editar auto -->
+                <div id="seccion-autotpe" style="{% if not auto_editar %}display:none;{% endif %}" class="border rounded p-3 bg-light">
+                    <h6 class="text-secondary mb-3">
+                        {% if auto_editar %}
+                            Editar Auto TPE ({{ auto_editar.numero|default:"S/N" }})
+                        {% else %}
+                            Nuevo Auto TPE
+                        {% endif %}
+                    </h6>
+                    <input type="hidden" name="edit_autotpe_id" value="{{ auto_editar.pk|default:'' }}">
+                    <input type="hidden" name="guardar_autotpe" value="{% if auto_editar %}1{% else %}0{% endif %}" id="hidden-guardar-autotpe">
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label">{{ autotpe_form.pm.label }}</label>
@@ -124,27 +138,21 @@
                             {{ autotpe_form.texto }}
                         </div>
                     </div>
-                    {% include 'tpe_app/ayudante/wizard/_notif_block.html' with prefix='autotpe' %}
-                    <div class="card bg-white mt-3" id="seccion-memo-autotpe" style="display:none;">
-                        <div class="card-header bg-warning text-dark"><h6 class="mb-0">Datos de Memorándum (Ejecutoria)</h6></div>
-                        <div class="card-body">
-                            <div class="row g-3">
-                                <div class="col-md-4"><label class="form-label">N° Memorándum</label>
-                                    <input type="text" name="autotpe_memo_numero" class="form-control" placeholder="Ej: SPRODA-2026-001"></div>
-                                <div class="col-md-4"><label class="form-label">Fecha Memorándum</label>
-                                    <input type="date" name="autotpe_memo_fecha" class="form-control"></div>
-                                <div class="col-md-4"><label class="form-label">Fecha Entrega</label>
-                                    <input type="date" name="autotpe_memo_fecha_entrega" class="form-control"></div>
-                            </div>
-                        </div>
-                    </div>
+                    {% include 'tpe_app/ayudante/wizard/_notif_block.html' with prefix='autotpe' notif=autotpe_notif %}
+                    {% include 'tpe_app/ayudante/wizard/_memo_block.html' with prefix='autotpe' memo=autotpe_memo block_id='seccion-memo-autotpe' hidden_by_default=True %}
                     <div class="mt-3 d-flex gap-2">
                         <button type="submit" name="guardar_autotpe" value="1" class="btn btn-secondary btn-sm">
-                            <i class="bi bi-save me-1"></i>Guardar Auto
+                            <i class="bi bi-save me-1"></i>{% if auto_editar %}Actualizar Auto{% else %}Guardar Auto{% endif %}
                         </button>
+                        {% if auto_editar %}
+                        <a href="{% url 'ayudante_wizard_paso4' sim.pk pm.pk %}" class="btn btn-outline-secondary btn-sm">
+                            Cancelar edición
+                        </a>
+                        {% else %}
                         <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-cancelar-autotpe">
                             Cancelar
                         </button>
+                        {% endif %}
                     </div>
                 </div>
             </div>
@@ -281,6 +289,8 @@
             </div>
         </div>
 
+        {% include 'tpe_app/ayudante/wizard/_estado_pm_block.html' %}
+
         <div class="d-flex justify-content-between mt-4">
             <div class="d-flex gap-2">
                 <a href="{% url 'ayudante_dashboard' %}" class="btn btn-outline-secondary">
@@ -342,12 +352,14 @@ if (btnCancelar) {
     });
 }
 
-// Memorándum: mostrar solo si tipo = AUTO_EJECUTORIA
+// Memorándum: mostrar si tipo = AUTO_EJECUTORIA o si ya tiene memorándum cargado
 const tipoAutotpe = document.querySelector('select[name="autotpe-tipo"]');
 const memoSection = document.getElementById('seccion-memo-autotpe');
+const memoNumeroInput = document.querySelector('input[name="autotpe_memo_numero"]');
 function updateAutoTPEMemo() {
     if (tipoAutotpe && memoSection) {
-        memoSection.style.display = tipoAutotpe.value === 'AUTO_EJECUTORIA' ? '' : 'none';
+        const tieneMemo = memoNumeroInput && memoNumeroInput.value.trim() !== '';
+        memoSection.style.display = (tipoAutotpe.value === 'AUTO_EJECUTORIA' || tieneMemo) ? '' : 'none';
     }
 }
 if (tipoAutotpe) {
