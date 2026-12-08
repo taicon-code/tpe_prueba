@@ -4,11 +4,14 @@ Vistas para el rol AYUDANTE - Registro de datos históricos y búsqueda de antec
 """
 
 import logging
+import unicodedata
+from urllib.parse import urlencode
 from django.core.exceptions import ValidationError
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
-from django.db import transaction
-from django.db.models import Q, Count
+from django.db import connection, transaction
+from django.db.models import Q, Count, Value
+from django.db.models.functions import Replace, Collate
 from django.utils import timezone
 from django.http import JsonResponse
 from django.urls import reverse
@@ -1918,105 +1921,177 @@ def _analizar_documentos_historicos(sim):
     return propuestas
 
 
+def _normalizar_texto_busqueda(texto):
+    """Quita acentos y ñ para búsqueda flexible en apellidos y nombres."""
+    nfkd = unicodedata.normalize('NFKD', texto)
+    sin_acentos = ''.join(c for c in nfkd if not unicodedata.combining(c))
+    return sin_acentos.upper()
+
+
+def _filtrar_pm_sim_por_campo(qs, campo, valor):
+    """Filtra PM_SIM por un campo de PM (paterno, materno, nombre) de forma insensible a acentos."""
+    valor_norm = _normalizar_texto_busqueda(valor)
+    if connection.vendor == 'mysql':
+        alias = f'{campo}_norm'
+        qs = qs.annotate(**{
+            alias: Collate(Replace(f'pm__{campo}', Value('Ñ'), Value('N')), 'utf8mb4_general_ci')
+        })
+        return qs.filter(**{f'{alias}__icontains': valor_norm})
+    return qs.filter(**{f'pm__{campo}__icontains': valor.strip()})
+
+
 @rol_requerido('AYUDANTE')
 def ayudante_importar_historico(request):
     """
-    Vista de importación histórica con edición de estado, fase y memo.
-    GET: Muestra formulario de búsqueda
-    POST (búsqueda): Busca SIM, analiza documentos, muestra formulario de edición
-    POST (guardar): Guarda cambios de estado, fase y memo
+    Vista de actualización individual de estado, fase (PM_SIM) y registro de memorándum.
+    GET: Busca por paterno, materno, nombre y/o código SIM; selecciona un PM_SIM para editar.
+    POST: Guarda cambios individuales de estado/fase en PM_SIM, recalcula SIM y crea/actualiza Memorándum.
     """
-    busqueda_form = BuscarSIMHistoricoForm()
+    paterno = request.GET.get('paterno', '').strip()
+    materno = request.GET.get('materno', '').strip()
+    nombre = request.GET.get('nombre', '').strip()
+    codigo = request.GET.get('codigo', '').strip()
+    pm_sim_id = request.GET.get('pm_sim_id', '').strip()
+
+    busqueda_params = {
+        k: v for k, v in [
+            ('paterno', paterno),
+            ('materno', materno),
+            ('nombre', nombre),
+            ('codigo', codigo),
+        ] if v
+    }
+    busqueda_realizada = bool(busqueda_params)
+    busqueda_querystring = urlencode(busqueda_params)
+
+    busqueda_form = BuscarSIMHistoricoForm(initial=busqueda_params)
     edicion_form = None
+    pm_sim = None
     sim = None
-    propuestas = None
+    pm = None
+    resultados = []
+    otros_pm_sims = []
+    propuestas = []
+    memorandums = []
+
+    if busqueda_realizada:
+        qs = PM_SIM.objects.select_related('sim', 'pm')
+        if codigo:
+            qs = qs.filter(sim__codigo__icontains=codigo)
+        if paterno:
+            qs = _filtrar_pm_sim_por_campo(qs, 'paterno', paterno)
+        if materno:
+            qs = _filtrar_pm_sim_por_campo(qs, 'materno', materno)
+        if nombre:
+            qs = _filtrar_pm_sim_por_campo(qs, 'nombre', nombre)
+
+        resultados = list(
+            qs.order_by('-sim__fecha_ingreso', 'sim__codigo', 'pm__paterno', 'pm__nombre')[:50]
+        )
+
+    if pm_sim_id and pm_sim_id.isdigit():
+        pm_sim = PM_SIM.objects.select_related('sim', 'pm').filter(id=int(pm_sim_id)).first()
+        if not pm_sim:
+            messages.error(request, 'No se encontró el registro militar-sumario seleccionado.')
+    elif len(resultados) == 1:
+        pm_sim = resultados[0]
 
     if request.method == 'POST':
-        # Detectar si es búsqueda o guardado
-        if 'codigo' in request.POST:
-            # Búsqueda de SIM
-            busqueda_form = BuscarSIMHistoricoForm(request.POST)
-            if busqueda_form.is_valid():
-                codigo = busqueda_form.cleaned_data['codigo']
+        post_pm_sim_id = request.POST.get('pm_sim_id', '').strip()
+        if not post_pm_sim_id or not post_pm_sim_id.isdigit():
+            messages.error(request, 'No se especificó el registro individual a actualizar.')
+        else:
+            pm_sim = get_object_or_404(PM_SIM.objects.select_related('sim', 'pm'), id=int(post_pm_sim_id))
+            sim = pm_sim.sim
+            pm = pm_sim.pm
+            edicion_form = EditarSIMHistoricoForm(request.POST, instance=pm_sim, sim=sim, pm=pm)
 
-                try:
-                    sim = SIM.objects.get(codigo=codigo)
-                    propuestas = _analizar_documentos_historicos(sim)
-                    edicion_form = EditarSIMHistoricoForm(instance=sim)
+            if edicion_form.is_valid():
+                nuevo_estado = edicion_form.cleaned_data['estado']
+                nueva_fase = edicion_form.cleaned_data['fase']
 
-                except SIM.DoesNotExist:
-                    messages.error(request, f'No se encontró SIM con código: {codigo}')
+                fecha_conclusion = pm_sim.fecha_conclusion
+                if nuevo_estado in SIM.ESTADOS_CONCLUIDOS and not fecha_conclusion:
+                    fecha_conclusion = timezone.now().date()
 
-        elif 'estado' in request.POST or 'fase' in request.POST:
-            # Guardado de cambios
-            # Necesitamos obtener el SIM del request (pasarlo como parámetro o buscarlo por código)
-            # Por ahora, buscaremos el código en los datos enviados
+                with transaction.atomic():
+                    PM_SIM.objects.filter(pk=pm_sim.pk).update(
+                        estado=nuevo_estado,
+                        fase=nueva_fase,
+                        fecha_conclusion=fecha_conclusion,
+                    )
+                    sim.recalcular_estado_desde_pm_sim()
+                    pm_sim.refresh_from_db()
 
-            # Obtener el SIM que se está editando
-            sim_id = request.POST.get('sim_id')
-            if sim_id:
-                try:
-                    sim = SIM.objects.get(id=sim_id)
-                    edicion_form = EditarSIMHistoricoForm(request.POST, instance=sim)
+                    memo_numero = (edicion_form.cleaned_data.get('memo_numero') or '').strip()
+                    memo_fecha = edicion_form.cleaned_data.get('memo_fecha')
+                    memo_fecha_entrega = edicion_form.cleaned_data.get('memo_fecha_entrega')
+                    doc_vinculado = (edicion_form.cleaned_data.get('documento_vinculado') or '').strip()
 
-                    if edicion_form.is_valid():
-                        # Guardar cambios de estado y fase (sin cambios automáticos)
-                        sim = edicion_form.save(commit=False)
+                    if memo_numero and memo_fecha and doc_vinculado:
+                        tipo_doc, doc_id = doc_vinculado.split(':', 1)
+                        resolucion = None
+                        autotpe = None
+                        if tipo_doc == 'res':
+                            resolucion = get_object_or_404(Resolucion, id=int(doc_id), sim=sim)
+                        elif tipo_doc == 'auto':
+                            autotpe = get_object_or_404(AUTOTPE, id=int(doc_id), sim=sim)
 
-                        # Manejar datos de memorándum
-                        memo_numero = request.POST.get('memo_numero', '').strip()
-                        memo_fecha = request.POST.get('memo_fecha', '').strip()
-                        memo_fecha_entrega = request.POST.get('memo_fecha_entrega', '').strip()
+                        Memorandum.objects.update_or_create(
+                            numero=memo_numero.upper(),
+                            resolucion=resolucion,
+                            autotpe=autotpe,
+                            defaults={
+                                'fecha': memo_fecha,
+                                'fecha_entrega': memo_fecha_entrega or None,
+                            }
+                        )
 
-                        if any([memo_numero, memo_fecha, memo_fecha_entrega]):
-                            # Crear Memorandum ligado a la primera Resolución del sumario (si existe)
-                            resolucion = Resolucion.objects.filter(sim=sim).first()
+                msg = (
+                    f'Registro actualizado para {pm.get_grado_display() or ""} {pm.paterno} {pm.nombre} '
+                    f'en {sim.codigo}. Estado: {pm_sim.get_estado_display()}, '
+                    f'Fase: {pm_sim.get_fase_display() or "Sin fase"}'
+                )
+                if memo_numero:
+                    msg += f' | Memorándum registrado: {memo_numero.upper()}'
+                messages.success(request, msg)
 
-                            if memo_numero and memo_fecha:  # Requerimos al menos número y fecha
-                                memorandum, created = Memorandum.objects.get_or_create(
-                                    numero=memo_numero,
-                                    defaults={
-                                        'resolucion': resolucion,
-                                        'autotpe': None,
-                                        'fecha': memo_fecha,
-                                        'fecha_entrega': memo_fecha_entrega or None,
-                                    }
-                                )
+                redirect_params = dict(busqueda_params)
+                redirect_params['pm_sim_id'] = pm_sim.id
+                return redirect(f"{reverse('ayudante_importar_historico')}?{urlencode(redirect_params)}")
+            else:
+                messages.error(request, 'Error al guardar los cambios. Verifica los datos ingresados.')
 
-                                if not created:
-                                    # Actualizar si ya existe
-                                    memorandum.resolucion = resolucion
-                                    memorandum.fecha = memo_fecha or memorandum.fecha
-                                    memorandum.fecha_entrega = memo_fecha_entrega or memorandum.fecha_entrega
-                                    memorandum.save()
-
-                        sim.save()
-
-                        # Mensaje con detalles del cambio
-                        msg = f'✅ SIM {sim.codigo} actualizado. Estado: {sim.get_estado_display()}, Fase: {sim.get_fase_display()}'
-                        if memo_numero:
-                            msg += f' | Memorándum creado: {memo_numero}'
-                        messages.success(request, msg)
-
-                        # Mostrar de nuevo el formulario con los cambios
-                        propuestas = _analizar_documentos_historicos(sim)
-                        edicion_form = EditarSIMHistoricoForm(instance=sim)
-                    else:
-                        messages.error(request, 'Error al guardar los cambios. Verifica los datos.')
-
-                except SIM.DoesNotExist:
-                    messages.error(request, 'No se encontró el sumario a editar.')
-
-    # Si es GET o no hay SIM seleccionado, mostrar solo formulario de búsqueda
-    if not sim:
-        edicion_form = None
+    if pm_sim:
+        sim = pm_sim.sim
+        pm = pm_sim.pm
+        otros_pm_sims = list(
+            sim.pm_sim_set.select_related('pm').order_by('pm__paterno', 'pm__nombre')
+        )
+        propuestas = [
+            p for p in _analizar_documentos_historicos(sim) if p['pm'].id == pm.id
+        ]
+        memorandums = list(
+            Memorandum.objects.filter(
+                Q(resolucion__sim=sim) | Q(autotpe__sim=sim)
+            ).select_related('resolucion', 'resolucion__pm', 'autotpe', 'autotpe__pm').order_by('-fecha', '-id')
+        )
+        if edicion_form is None:
+            edicion_form = EditarSIMHistoricoForm(instance=pm_sim, sim=sim, pm=pm)
 
     context = {
         'form': busqueda_form,
         'edicion_form': edicion_form,
+        'pm_sim': pm_sim,
         'sim': sim,
-        'propuestas': propuestas or [],
-        'total_propuestas': len(propuestas) if propuestas else 0,
+        'pm': pm,
+        'resultados': resultados,
+        'otros_pm_sims': otros_pm_sims,
+        'busqueda_realizada': busqueda_realizada,
+        'busqueda_querystring': busqueda_querystring,
+        'propuestas': propuestas,
+        'total_propuestas': len(propuestas),
+        'memorandums': memorandums,
     }
 
     return render(request, 'tpe_app/ayudante/importar_historico.html', context)

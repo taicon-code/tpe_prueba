@@ -14,9 +14,9 @@
     <div class="row mb-4">
         <div class="col">
             <h1 class="h3 mb-1">
-                <i class="bi bi-arrow-repeat me-2"></i>Actualizar Estado de Caso
+                <i class="bi bi-arrow-repeat me-2"></i>Actualizar Estado de Caso Individual
             </h1>
-            <p class="text-muted">Corregir el estado y fase de un sumario existente</p>
+            <p class="text-muted">Buscar por apellido paterno, materno, nombres o código de SIM para cambiar estado y fase individualmente y agregar memorándums</p>
         </div>
     </div>
 
@@ -31,265 +31,395 @@
     {% endif %}
 
     <!-- Formulario de búsqueda -->
-    {% if not sim %}
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-light">
             <h5 class="mb-0">
-                <i class="bi bi-search me-2"></i>Buscar Sumario
+                <i class="bi bi-search me-2"></i>Buscar Sumario / Militar
             </h5>
         </div>
         <div class="card-body">
-            <form method="post" class="row g-3">
-                {% csrf_token %}
-                <div class="col-md-6">
+            <form method="get" class="row g-3">
+                <div class="col-md-3">
+                    <label for="id_paterno" class="form-label">Apellido Paterno</label>
+                    {{ form.paterno }}
+                </div>
+                <div class="col-md-3">
+                    <label for="id_materno" class="form-label">Apellido Materno</label>
+                    {{ form.materno }}
+                </div>
+                <div class="col-md-3">
+                    <label for="id_nombre" class="form-label">Nombres</label>
+                    {{ form.nombre }}
+                </div>
+                <div class="col-md-3">
+                    <label for="id_codigo" class="form-label">Código de SIM</label>
                     {{ form.codigo }}
                 </div>
-                <div class="col-md-6 d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary w-100">
+                <div class="col-12 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
                         <i class="bi bi-search me-1"></i>Buscar
                     </button>
+                    <a href="{% url 'ayudante_importar_historico' %}" class="btn btn-outline-secondary">
+                        <i class="bi bi-x-circle me-1"></i>Limpiar
+                    </a>
                 </div>
             </form>
         </div>
     </div>
+
+    <!-- Resultados de búsqueda -->
+    {% if busqueda_realizada %}
+        {% if resultados %}
+            {% if resultados|length > 1 or not pm_sim %}
+                <div class="card border-0 shadow-sm mb-4">
+                    <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="bi bi-list-ul me-2"></i>Resultados Encontrados ({{ resultados|length }})
+                        </h5>
+                        <small class="text-muted">Seleccione un registro para editar su estado y fase individual</small>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover table-sm align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Código SIM</th>
+                                        <th>Militar</th>
+                                        <th>Estado Individual</th>
+                                        <th>Fase Individual</th>
+                                        <th class="text-end">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in resultados %}
+                                        <tr {% if pm_sim and pm_sim.id == item.id %}class="table-primary"{% endif %}>
+                                            <td>
+                                                <code>{{ item.sim.codigo }}</code><br>
+                                                <small class="text-muted">{{ item.sim.get_tipo_display }}</small>
+                                            </td>
+                                            <td>
+                                                <strong>{{ item.pm.get_grado_display|default:"" }} {{ item.pm.paterno }} {{ item.pm.materno|default:"" }}</strong>, {{ item.pm.nombre }}
+                                                {% if item.pm.ci %}<br><small class="text-muted">CI: {{ item.pm.ci }}</small>{% endif %}
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-{{ item.get_estado_badge_color }}">{{ item.get_estado_display }}</span>
+                                            </td>
+                                            <td>
+                                                <small class="text-muted">{{ item.get_fase_display|default:"Sin fase" }}</small>
+                                            </td>
+                                            <td class="text-end">
+                                                <a href="?{% if busqueda_querystring %}{{ busqueda_querystring }}&{% endif %}pm_sim_id={{ item.id }}"
+                                                   class="btn btn-sm {% if pm_sim and pm_sim.id == item.id %}btn-primary{% else %}btn-outline-primary{% endif %}">
+                                                    <i class="bi bi-pencil-square me-1"></i>
+                                                    {% if pm_sim and pm_sim.id == item.id %}Editando{% else %}Seleccionar{% endif %}
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+        {% elif not pm_sim %}
+            <div class="alert alert-warning">
+                <i class="bi bi-exclamation-triangle me-2"></i>
+                No se encontraron militares ni sumarios que coincidan con los criterios de búsqueda.
+            </div>
+        {% endif %}
     {% endif %}
 
-    <!-- Resultados -->
-    {% if sim %}
-        <!-- Información del Sumario -->
+    <!-- Edición Individual (PM_SIM) -->
+    {% if pm_sim and sim and edicion_form %}
+        <!-- Información del Sumario y Militar -->
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-header bg-light">
-                <div class="d-flex justify-content-between align-items-center">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <h5 class="mb-0">
                         <i class="bi bi-folder me-2"></i>Sumario: <code>{{ sim.codigo }}</code>
+                        <span class="mx-2 text-muted">|</span>
+                        <i class="bi bi-person-badge me-1"></i>
+                        {{ pm.get_grado_display|default:"" }} {{ pm.paterno }} {{ pm.materno|default:"" }}, {{ pm.nombre }}
                     </h5>
                     <span class="badge bg-secondary">Versión {{ sim.version }}</span>
                 </div>
             </div>
             <div class="card-body">
-                <div class="row">
-                    <div class="col-md-4">
+                <div class="row g-3">
+                    <div class="col-md-3">
                         <strong>Tipo:</strong><br>
                         <span class="text-muted">{{ sim.get_tipo_display }}</span>
                     </div>
-                    <div class="col-md-4">
-                        <strong>Estado:</strong><br>
+                    <div class="col-md-3">
+                        <strong>Estado Global del SIM:</strong><br>
                         <span class="badge bg-info">{{ sim.get_estado_display }}</span>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-3">
+                        <strong>Estado Individual (Militar):</strong><br>
+                        <span class="badge bg-{{ pm_sim.get_estado_badge_color }}">{{ pm_sim.get_estado_display }}</span>
+                    </div>
+                    <div class="col-md-3">
                         <strong>Fecha Ingreso:</strong><br>
-                        <span class="text-muted">{{ sim.fecha_ingreso|date:"d/m/Y" }}</span>
+                        <span class="text-muted">{{ sim.fecha_ingreso|date:"d/m/Y"|default:"—" }}</span>
                     </div>
                 </div>
-                <hr>
-                <strong>Resumen:</strong>
-                <p class="text-muted">{{ sim.resumen|truncatewords:20 }}</p>
+
+                {% if otros_pm_sims|length > 1 %}
+                    <hr>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <strong class="me-1">Otros militares en este sumario:</strong>
+                        {% for otro in otros_pm_sims %}
+                            <a href="?{% if busqueda_querystring %}{{ busqueda_querystring }}&{% endif %}pm_sim_id={{ otro.id }}"
+                               class="btn btn-sm {% if otro.id == pm_sim.id %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                                {{ otro.pm.get_grado_display|default:"" }} {{ otro.pm.paterno }} {{ otro.pm.nombre }}
+                                <span class="badge bg-light text-dark ms-1">{{ otro.get_estado_display }}</span>
+                            </a>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                {% if sim.resumen %}
+                    <hr>
+                    <strong>Resumen:</strong>
+                    <p class="text-muted mb-0">{{ sim.resumen|truncatewords:25 }}</p>
+                {% endif %}
             </div>
         </div>
 
         <!-- Formulario de Edición -->
-        {% if sim and edicion_form %}
-            <div class="card border-0 shadow-sm">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-light">
+                <h5 class="mb-0">
+                    <i class="bi bi-pencil-square me-2"></i>Editar Estado y Fase Individual
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="post" class="row g-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="pm_sim_id" value="{{ pm_sim.id }}">
+
+                    {% if edicion_form.non_field_errors %}
+                        <div class="col-12">
+                            <div class="alert alert-danger mb-0">
+                                {{ edicion_form.non_field_errors }}
+                            </div>
+                        </div>
+                    {% endif %}
+
+                    <!-- Estado Individual -->
+                    <div class="col-md-6">
+                        <label class="form-label"><strong>Estado Individual Actual</strong></label>
+                        <p class="text-muted mb-2">{{ pm_sim.get_estado_display }}</p>
+                        <label for="id_estado" class="form-label">Nuevo Estado Individual</label>
+                        {{ edicion_form.estado }}
+                        {% if edicion_form.estado.errors %}
+                            <div class="invalid-feedback d-block">{{ edicion_form.estado.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Fase Individual -->
+                    <div class="col-md-6">
+                        <label class="form-label"><strong>Fase Individual Actual</strong></label>
+                        <p class="text-muted mb-2">{{ pm_sim.get_fase_display|default:"Sin fase" }}</p>
+                        <label for="id_fase" class="form-label">Nueva Fase Individual</label>
+                        {{ edicion_form.fase }}
+                        {% if edicion_form.fase.errors %}
+                            <div class="invalid-feedback d-block">{{ edicion_form.fase.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Memorándum (opcional) -->
+                    <div class="col-12">
+                        <hr>
+                        <h6 class="mb-3">
+                            <i class="bi bi-file-earmark me-2"></i>Agregar Memorándum (Opcional)
+                        </h6>
+                        {% if edicion_form.tiene_documentos_vinculables %}
+                            <div class="alert alert-info small mb-3">
+                                <i class="bi bi-info-circle me-1"></i>
+                                <strong>Nota:</strong> Seleccione la Resolución o Auto TPE correspondiente y complete los datos del memorándum para registrarlo.
+                                Recuerda cambiar el estado a <code>PROCESO_EJECUTADO</code> si el memorándum ya fue retornado.
+                            </div>
+                        {% else %}
+                            <div class="alert alert-warning small mb-3">
+                                <i class="bi bi-exclamation-triangle me-1"></i>
+                                Este sumario aún no tiene Resoluciones ni Autos TPE registrados. Para agregar un memorándum, primero debe existir una Resolución o Auto TPE vinculado.
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="col-md-12">
+                        <label for="id_documento_vinculado" class="form-label">Documento Vinculado (Resolución / Auto TPE)</label>
+                        {{ edicion_form.documento_vinculado }}
+                        {% if edicion_form.documento_vinculado.errors %}
+                            <div class="invalid-feedback d-block">{{ edicion_form.documento_vinculado.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="id_memo_numero" class="form-label">Nº Memorándum</label>
+                        {{ edicion_form.memo_numero }}
+                        <small class="form-text text-muted">Ej: 1245/2020</small>
+                        {% if edicion_form.memo_numero.errors %}
+                            <div class="invalid-feedback d-block">{{ edicion_form.memo_numero.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="id_memo_fecha" class="form-label">Fecha Memorándum</label>
+                        {{ edicion_form.memo_fecha }}
+                        {% if edicion_form.memo_fecha.errors %}
+                            <div class="invalid-feedback d-block">{{ edicion_form.memo_fecha.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="id_memo_fecha_entrega" class="form-label">Fecha Entrega Memo</label>
+                        {{ edicion_form.memo_fecha_entrega }}
+                        {% if edicion_form.memo_fecha_entrega.errors %}
+                            <div class="invalid-feedback d-block">{{ edicion_form.memo_fecha_entrega.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Botones de acción -->
+                    <div class="col-12">
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-success">
+                                <i class="bi bi-check-lg me-1"></i>Guardar Cambios
+                            </button>
+                            <a href="{% url 'ayudante_importar_historico' %}" class="btn btn-secondary">
+                                <i class="bi bi-search me-1"></i>Nueva Búsqueda
+                            </a>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Documentos encontrados (informativo) -->
+        {% if propuestas %}
+            <div class="card border-0 shadow-sm mt-4">
                 <div class="card-header bg-light">
                     <h5 class="mb-0">
-                        <i class="bi bi-pencil-square me-2"></i>Editar Estado y Fase
+                        <i class="bi bi-file-earmark-check me-2"></i>Documentos Identificados ({{ pm.paterno }} {{ pm.nombre }})
                     </h5>
                 </div>
                 <div class="card-body">
-                    <form method="post" class="row g-3">
-                        {% csrf_token %}
-                        <input type="hidden" name="sim_id" value="{{ sim.id }}">
-
-                        <!-- Estado -->
-                        <div class="col-md-6">
-                            <label class="form-label"><strong>Estado Actual</strong></label>
-                            <p class="text-muted mb-2">{{ sim.get_estado_display }}</p>
-                            <label for="id_estado" class="form-label">Nuevo Estado</label>
-                            {{ edicion_form.estado }}
-                            {% if edicion_form.estado.errors %}
-                                <div class="invalid-feedback d-block">{{ edicion_form.estado.errors }}</div>
-                            {% endif %}
-                        </div>
-
-                        <!-- Fase -->
-                        <div class="col-md-6">
-                            <label class="form-label"><strong>Fase Actual</strong></label>
-                            <p class="text-muted mb-2">{{ sim.get_fase_display|default:"Sin fase" }}</p>
-                            <label for="id_fase" class="form-label">Nueva Fase</label>
-                            {{ edicion_form.fase }}
-                            {% if edicion_form.fase.errors %}
-                                <div class="invalid-feedback d-block">{{ edicion_form.fase.errors }}</div>
-                            {% endif %}
-                        </div>
-
-                        <!-- Memorándum (opcional) -->
-                        <div class="col-12">
-                            <hr>
-                            <h6 class="mb-3">
-                                <i class="bi bi-file-earmark me-2"></i>Datos de Memorándum (Opcional)
-                            </h6>
-                            <div class="alert alert-info small mb-3">
-                                <i class="bi bi-info-circle me-1"></i>
-                                <strong>Nota:</strong> Si rellenas datos de memorándum, se creará un registro en la base de datos.
-                                Recuerda cambiar el estado a <code>PROCESO_EJECUTADO</code> si el memorándum ya fue retornado.
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <label for="id_memo_numero" class="form-label">Nº Memorándum</label>
-                            {{ edicion_form.memo_numero }}
-                            <small class="form-text text-muted">Ej: 1245/2020</small>
-                        </div>
-
-                        <div class="col-md-4">
-                            <label for="id_memo_fecha" class="form-label">Fecha Memorándum</label>
-                            {{ edicion_form.memo_fecha }}
-                        </div>
-
-                        <div class="col-md-4">
-                            <label for="id_memo_fecha_entrega" class="form-label">Fecha Entrega Memo</label>
-                            {{ edicion_form.memo_fecha_entrega }}
-                        </div>
-
-                        <!-- Botones de acción -->
-                        <div class="col-12">
-                            <div class="d-flex gap-2">
-                                <button type="submit" class="btn btn-success">
-                                    <i class="bi bi-check-lg me-1"></i>Guardar Cambios
-                                </button>
-                                <a href="{% url 'ayudante_importar_historico' %}" class="btn btn-secondary">
-                                    <i class="bi bi-search me-1"></i>Buscar otro
-                                </a>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </div>
-
-            <!-- Documentos encontrados (informativo) -->
-            {% if propuestas %}
-                <div class="card border-0 shadow-sm mt-4">
-                    <div class="card-header bg-light">
-                        <h5 class="mb-0">
-                            <i class="bi bi-file-earmark-check me-2"></i>Documentos Identificados
-                        </h5>
-                    </div>
-                    <div class="card-body">
-                        <div class="table-responsive">
-                            <table class="table table-sm table-hover">
-                                <thead class="table-light">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Militar</th>
+                                    <th>Documentos</th>
+                                    <th>Patrón Detectado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for prop in propuestas %}
                                     <tr>
-                                        <th>Militar</th>
-                                        <th>Documentos</th>
-                                        <th>Patrón Detectado</th>
+                                        <td>
+                                            <small>
+                                                <strong>{{ prop.pm.grado }}</strong><br>
+                                                {{ prop.pm.paterno }}, {{ prop.pm.nombre }}
+                                            </small>
+                                        </td>
+                                        <td>
+                                            <small>
+                                                {% for doc in prop.documentos_encontrados %}
+                                                    <span class="badge bg-success">{{ doc }}</span>
+                                                {% endfor %}
+                                            </small>
+                                        </td>
+                                        <td>
+                                            {% if prop.patron == 'RES_SOLO' %}
+                                                <span class="badge bg-info">Solo RES</span>
+                                            {% elif prop.patron == 'RES_RR_SOLO' %}
+                                                <span class="badge bg-warning">RES + RR</span>
+                                            {% elif prop.patron == 'RES_AUTO_EJECUTORIA' %}
+                                                <span class="badge bg-success">RES + Auto Ej.</span>
+                                            {% elif prop.patron == 'COMPLETO' %}
+                                                <span class="badge bg-primary">Completo</span>
+                                            {% elif prop.patron == 'APELACION_TSP' %}
+                                                <span class="badge bg-danger">Apelación TSP</span>
+                                            {% else %}
+                                                <span class="badge bg-secondary">{{ prop.patron }}</span>
+                                            {% endif %}
+                                        </td>
                                     </tr>
-                                </thead>
-                                <tbody>
-                                    {% for prop in propuestas %}
-                                        <tr>
-                                            <td>
-                                                <small>
-                                                    <strong>{{ prop.pm.grado }}</strong><br>
-                                                    {{ prop.pm.paterno }}, {{ prop.pm.nombre }}
-                                                </small>
-                                            </td>
-                                            <td>
-                                                <small>
-                                                    {% for doc in prop.documentos_encontrados %}
-                                                        <span class="badge bg-success">{{ doc }}</span>
-                                                    {% endfor %}
-                                                </small>
-                                            </td>
-                                            <td>
-                                                {% if prop.patron == 'RES_SOLO' %}
-                                                    <span class="badge bg-info">Solo RES</span>
-                                                {% elif prop.patron == 'RES_RR_SOLO' %}
-                                                    <span class="badge bg-warning">RES + RR</span>
-                                                {% elif prop.patron == 'RES_AUTO_EJECUTORIA' %}
-                                                    <span class="badge bg-success">RES + Auto Ej.</span>
-                                                {% elif prop.patron == 'COMPLETO' %}
-                                                    <span class="badge bg-primary">Completo</span>
-                                                {% elif prop.patron == 'APELACION_TSP' %}
-                                                    <span class="badge bg-danger">Apelación TSP</span>
-                                                {% else %}
-                                                    <span class="badge bg-secondary">{{ prop.patron }}</span>
-                                                {% endif %}
-                                            </td>
-                                        </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
+                                {% endfor %}
+                            </tbody>
+                        </table>
                     </div>
                 </div>
-            {% endif %}
-
-            <!-- Memorándums registrados -->
-            {% if sim.memorandums.all %}
-                <div class="card border-0 shadow-sm mt-4 border-left border-success border-4">
-                    <div class="card-header bg-light">
-                        <h5 class="mb-0">
-                            <i class="bi bi-file-earmark me-2 text-success"></i>Memorándums Registrados
-                        </h5>
-                    </div>
-                    <div class="card-body">
-                        <div class="table-responsive">
-                            <table class="table table-sm table-hover">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>Nº Memorándum</th>
-                                        <th>Fecha</th>
-                                        <th>Fecha Entrega</th>
-                                        <th>Ligado a</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for memo in sim.memorandums.all %}
-                                        <tr class="table-success">
-                                            <td>
-                                                <strong>{{ memo.numero }}</strong>
-                                            </td>
-                                            <td>
-                                                {{ memo.fecha|date:"d/m/Y" }}
-                                            </td>
-                                            <td>
-                                                {% if memo.fecha_entrega %}
-                                                    {{ memo.fecha_entrega|date:"d/m/Y" }}
-                                                {% else %}
-                                                    <span class="text-muted">—</span>
-                                                {% endif %}
-                                            </td>
-                                            <td>
-                                                {% if memo.resolucion %}
-                                                    <span class="badge bg-info">RES {{ memo.resolucion.numero }}</span>
-                                                {% elif memo.autotpe %}
-                                                    <span class="badge bg-warning">AUTO {{ memo.autotpe.numero }}</span>
-                                                {% else %}
-                                                    <span class="badge bg-secondary">Sin vincular</span>
-                                                {% endif %}
-                                            </td>
-                                        </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            {% endif %}
-        {% else %}
-            <div class="alert alert-secondary">
-                <i class="bi bi-info-circle me-2"></i>
-                <strong>Instrucciones:</strong> Busca un sumario arriba para editar su estado, fase y datos históricos.
             </div>
         {% endif %}
-    {% else %}
+
+        <!-- Memorándums registrados -->
+        {% if memorandums %}
+            <div class="card border-0 shadow-sm mt-4">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="bi bi-file-earmark me-2 text-success"></i>Memorándums Registrados en el Sumario
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Nº Memorándum</th>
+                                    <th>Fecha</th>
+                                    <th>Fecha Entrega</th>
+                                    <th>Ligado a</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for memo in memorandums %}
+                                    <tr class="table-success">
+                                        <td>
+                                            <strong>{{ memo.numero }}</strong>
+                                        </td>
+                                        <td>
+                                            {{ memo.fecha|date:"d/m/Y" }}
+                                        </td>
+                                        <td>
+                                            {% if memo.fecha_entrega %}
+                                                {{ memo.fecha_entrega|date:"d/m/Y" }}
+                                            {% else %}
+                                                <span class="text-muted">—</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if memo.resolucion %}
+                                                <span class="badge bg-info">RES {{ memo.resolucion.numero|default:"S/N" }}</span>
+                                                {% if memo.resolucion.pm %}
+                                                    <small class="text-muted ms-1">{{ memo.resolucion.pm.paterno }} {{ memo.resolucion.pm.nombre }}</small>
+                                                {% endif %}
+                                            {% elif memo.autotpe %}
+                                                <span class="badge bg-warning text-dark">AUTO {{ memo.autotpe.numero|default:"S/N" }}</span>
+                                                {% if memo.autotpe.pm %}
+                                                    <small class="text-muted ms-1">{{ memo.autotpe.pm.paterno }} {{ memo.autotpe.pm.nombre }}</small>
+                                                {% endif %}
+                                            {% else %}
+                                                <span class="badge bg-secondary">Sin vincular</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    {% elif not busqueda_realizada %}
         <!-- Sin búsqueda -->
         <div class="alert alert-secondary">
             <i class="bi bi-info-circle me-2"></i>
-            <strong>Instrucciones:</strong> Ingresa el código del sumario (ej: SIM-0001) arriba para buscar
-            y ver propuestas automáticas de cómo completar sus datos históricos.
+            <strong>Instrucciones:</strong> Ingrese apellido paterno, materno, nombres y/o código de SIM arriba para buscar al militar
+            y editar su estado, fase individual o agregar un memorándum.
         </div>
     {% endif %}
 </div>
-
 {% endblock %}

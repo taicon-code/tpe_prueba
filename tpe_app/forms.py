@@ -1071,23 +1071,60 @@ class DocumentoRecurrenteForm(forms.ModelForm):
             self.fields['pm'].queryset = sim.militares.all()
 
 class BuscarSIMHistoricoForm(forms.Form):
-    """Formulario para buscar SIM a importar datos históricos"""
-    codigo = forms.CharField(
-        label='Código del Sumario',
+    """Formulario para buscar sumarios y militares por apellidos, nombres o código SIM."""
+    paterno = forms.CharField(
+        label='Apellido Paterno',
         max_length=50,
-        required=True,
+        required=False,
         widget=forms.TextInput(attrs={
             'class': 'form-control',
-            'placeholder': 'Ej: SIM-0001',
-            'autofocus': True
+            'placeholder': 'Ej: PEREZ',
+            'autocomplete': 'off',
+        })
+    )
+    materno = forms.CharField(
+        label='Apellido Materno',
+        max_length=50,
+        required=False,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'Ej: GOMEZ',
+            'autocomplete': 'off',
+        })
+    )
+    nombre = forms.CharField(
+        label='Nombres',
+        max_length=50,
+        required=False,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'Ej: JUAN CARLOS',
+            'autocomplete': 'off',
+        })
+    )
+    codigo = forms.CharField(
+        label='Código de SIM',
+        max_length=50,
+        required=False,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'Ej: DJE-123/25',
+            'autocomplete': 'off',
         })
     )
 
 
 class EditarSIMHistoricoForm(forms.ModelForm):
-    """Formulario para editar estado, fase y datos de memo de un SIM histórico"""
+    """Formulario para editar estado, fase individual (PM_SIM) y agregar memorándum."""
 
-    # Campos adicionales para memorándum
+    documento_vinculado = forms.ChoiceField(
+        label='Documento Vinculado',
+        required=False,
+        choices=[],
+        widget=forms.Select(attrs={
+            'class': 'form-select'
+        })
+    )
     memo_numero = forms.CharField(
         label='Nº Memorándum',
         max_length=60,
@@ -1115,7 +1152,7 @@ class EditarSIMHistoricoForm(forms.ModelForm):
     )
 
     class Meta:
-        model = SIM
+        model = PM_SIM
         fields = ['estado', 'fase']
         widgets = {
             'estado': forms.Select(attrs={
@@ -1125,6 +1162,68 @@ class EditarSIMHistoricoForm(forms.ModelForm):
                 'class': 'form-select'
             })
         }
+
+    def __init__(self, *args, sim=None, pm=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.sim = sim
+        self.pm = pm
+        choices = [('', '-- Seleccione Resolución o Auto TPE --')]
+
+        if sim is not None:
+            resoluciones = list(
+                Resolucion.objects.filter(sim=sim)
+                .select_related('pm')
+                .order_by('-fecha', '-id')
+            )
+            autos = list(
+                AUTOTPE.objects.filter(sim=sim)
+                .select_related('pm')
+                .order_by('-fecha', '-id')
+            )
+
+            # Priorizar documentos del militar seleccionado si hay varios
+            if pm is not None:
+                resoluciones.sort(key=lambda r: 0 if r.pm_id == pm.id else 1)
+                autos.sort(key=lambda a: 0 if a.pm_id == pm.id else 1)
+
+            for res in resoluciones:
+                num = res.numero or 'S/N'
+                pm_txt = f" — {res.pm.paterno} {res.pm.nombre}" if res.pm else " — (General)"
+                choices.append((f'res:{res.id}', f"RES {num} ({res.get_instancia_display()}){pm_txt}"))
+
+            for auto in autos:
+                num = auto.numero or 'S/N'
+                tipo = auto.get_tipo_display() if auto.tipo else 'AUTO'
+                pm_txt = f" — {auto.pm.paterno} {auto.pm.nombre}" if auto.pm else " — (General)"
+                choices.append((f'auto:{auto.id}', f"AUTO {num} ({tipo}){pm_txt}"))
+
+        self.fields['documento_vinculado'].choices = choices
+        self.tiene_documentos_vinculables = len(choices) > 1
+        # Preseleccionar automáticamente si existe un único documento vinculable
+        if not self.is_bound and len(choices) == 2:
+            self.fields['documento_vinculado'].initial = choices[1][0]
+
+    def clean(self):
+        cleaned = super().clean()
+        memo_numero = (cleaned.get('memo_numero') or '').strip()
+        memo_fecha = cleaned.get('memo_fecha')
+        memo_fecha_entrega = cleaned.get('memo_fecha_entrega')
+        doc_vinculado = (cleaned.get('documento_vinculado') or '').strip()
+
+        if any([memo_numero, memo_fecha, memo_fecha_entrega]):
+            if not self.tiene_documentos_vinculables:
+                raise forms.ValidationError(
+                    'No se puede agregar un memorándum porque este sumario no tiene '
+                    'Resoluciones ni Autos TPE registrados.'
+                )
+            if not doc_vinculado:
+                self.add_error('documento_vinculado', 'Seleccione la Resolución o Auto TPE al que se vincula el memorándum.')
+            if not memo_numero:
+                self.add_error('memo_numero', 'Ingrese el número de memorándum.')
+            if not memo_fecha:
+                self.add_error('memo_fecha', 'Ingrese la fecha del memorándum.')
+
+        return cleaned
 
 
 # ─────────────────────────────────────────────────────────────
