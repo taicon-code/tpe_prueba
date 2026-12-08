@@ -6,6 +6,32 @@
 
 {% block sidebar_nav %}
 {% if user.is_authenticated %}
+{% with rol=request.perfil.rol|default:user.perfilusuario.rol %}
+<span class="sb-group-label">Panel Principal</span>
+{% if rol == 'MASTER' or rol == 'ADMINISTRADOR' %}
+<a href="{% url 'admin_dashboard' %}" class="sb-link">
+{% elif rol == 'AYUDANTE' %}
+<a href="{% url 'ayudante_dashboard' %}" class="sb-link">
+{% elif rol == 'ADMIN1_AGENDADOR' or rol == 'ADMINISTRATIVO' %}
+<a href="{% url 'admin1_dashboard' %}" class="sb-link">
+{% elif rol == 'ADMIN2_ARCHIVO' %}
+<a href="{% url 'admin2_dashboard' %}" class="sb-link">
+{% elif rol == 'ADMIN3_NOTIFICADOR' %}
+<a href="{% url 'admin3_dashboard' %}" class="sb-link">
+{% elif rol == 'ABOG1_ASESOR' or rol == 'ABOG2_AUTOS' or rol == 'ABOG3_BUSCADOR' or rol == 'ABOGADO' %}
+<a href="{% url 'abogado_dashboard' %}" class="sb-link">
+{% elif rol == 'SECRETARIO_ACTAS' %}
+<a href="{% url 'vocal_dashboard' %}" class="sb-link">
+{% elif rol == 'ASESOR_JEFE' %}
+<a href="{% url 'asesor_jefe_dashboard' %}" class="sb-link">
+{% else %}
+<a href="{% url 'buscador_dashboard' %}" class="sb-link">
+{% endif %}
+  <span class="lk-icon">🏠</span>
+  <span class="lk-text">Inicio</span>
+</a>
+{% endwith %}
+<hr class="sb-divider">
 <span class="sb-group-label">Búsqueda</span>
 <a href="{% url 'buscador_dashboard' %}" class="sb-link active">
   <span class="lk-icon">🔍</span>
