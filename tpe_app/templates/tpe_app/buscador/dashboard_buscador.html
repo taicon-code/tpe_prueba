@@ -701,9 +701,72 @@
     line-height: 1.3;
   }
 
+  .sim-acc-codigo-link {
+    color: #fde68a;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    padding: 1px 5px;
+    margin-left: -5px;
+    border-radius: 4px;
+    transition: background .15s, color .15s;
+  }
+
+  .sim-acc-codigo-link:hover {
+    background: rgba(255, 255, 255, .16);
+    color: #fff;
+  }
+
   .sim-acc-header .sub {
-    font-size: .78rem;
-    color: rgba(255, 255, 255, .72);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .sim-acc-estado {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 6px;
+    white-space: nowrap;
+    color: #fff;
+  }
+
+  .sim-acc-estado.concluido {
+    background: #16a34a;
+  }
+
+  .sim-acc-estado.pendiente {
+    background: #ea580c;
+  }
+
+  .sim-acc-fase {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+
+  .sim-acc-fase.concluido {
+    background: rgba(22, 163, 74, .22);
+    border: 1px solid rgba(74, 222, 128, .65);
+    color: #dcfce7;
+  }
+
+  .sim-acc-fase.pendiente {
+    background: rgba(234, 88, 12, .22);
+    border: 1px solid rgba(251, 146, 60, .65);
+    color: #ffedd5;
+  }
+
+  .sim-acc-resumen {
+    flex-basis: 100%;
+    color: rgba(255, 255, 255, .88);
+    font-size: 0.78rem;
+    font-weight: 400;
+    line-height: 1.35;
     margin-top: 2px;
   }
 
@@ -1165,9 +1228,19 @@
       <!-- Cabecera plegable -->
       <div class="sim-acc-header" onclick="toggleSumAcc(this)">
         <div style="flex:1;min-width:0;">
-          <div class="codigo">{{ sim.codigo }} — {{ sim.get_tipo_display }}{% if sim.version > 1 %} <span
+          <div class="codigo"><a href="{% url 'detalles_sim' sim.id %}" class="sim-acc-codigo-link"
+              onclick="event.stopPropagation();" title="Ver detalles del sumario {{ sim.codigo }}">{{ sim.codigo }}</a> — {{ sim.get_tipo_display }}{% if sim.version > 1 %} <span
               class="sim-acc-badge" style="background:#f59e0b;color:#1a1a1a;">v{{ sim.version }} REAPERTURA</span>{% endif %}</div>
-          <div class="sub">{{ sim.get_estado_display }}{% if sim.objeto %} &bull; {{ sim.objeto|truncatewords:9 }}{% endif %}</div>
+          <div class="sub">
+            {% if "CONCLUIDO" in sim.estado or sim.estado == "PROCESO_EJECUTADO" %}
+            <span class="sim-acc-estado concluido">{{ sim.get_estado_display }}</span>
+            {% if sim.fase %}<span class="sim-acc-fase concluido">{{ sim.get_fase_display }}</span>{% endif %}
+            {% else %}
+            <span class="sim-acc-estado pendiente">{{ sim.get_estado_display }}</span>
+            {% if sim.fase %}<span class="sim-acc-fase pendiente">{{ sim.get_fase_display }}</span>{% endif %}
+            {% endif %}
+            {% if sim.resumen %}<div class="sim-acc-resumen" title="{{ sim.resumen }}">{{ sim.resumen|truncatewords:25 }}</div>{% endif %}
+          </div>
         </div>
         <div class="sim-acc-badges">
           {% if grupo.resoluciones %}<span class="sim-acc-badge">{{ grupo.resoluciones|length }} Resolución</span>{% endif %}

@@ -274,7 +274,7 @@ def export_person_historial_pdf(request, personal_id):
     s_td_c    = _estilo('tdc',    tamaño=7,  alineacion=TA_CENTER, interlinea=9)
     s_stat_h  = _estilo('sth',    tamaño=8,  alineacion=TA_CENTER, negrita=True, color=colors.black)
     s_stat_v  = _estilo('stv',    tamaño=18, alineacion=TA_CENTER, negrita=True, color=colors.black, interlinea=22)
-    s_memo    = _estilo('memo',   tamaño=6.5, interlinea=8, color=colors.Color(0.35, 0.35, 0.35), sangria=8)
+    s_memo    = _estilo('memo',   tamaño=6.5, interlinea=8, color=colors.black, sangria=8)
 
 
     # Obtener datos del usuario que imprime
@@ -430,9 +430,16 @@ def export_person_historial_pdf(request, personal_id):
             objeto = sim.objeto or 'N/A'
             story.append(Paragraph(f"<b>Objeto:</b> {objeto}", s_objeto))
 
+            if sim.resumen:
+                story.append(Paragraph(f"<b>Resumen:</b> {sim.resumen}", s_objeto))
+
             estado_display = (sim.get_estado_display()
                               if hasattr(sim, 'get_estado_display') else sim.estado)
             story.append(Paragraph(f"<b>Estado:</b> {estado_display}", s_dato))
+
+            fase_display = (sim.get_fase_display()
+                            if hasattr(sim, 'get_fase_display') and sim.fase else (sim.fase or 'N/A'))
+            story.append(Paragraph(f"<b>Fase:</b> {fase_display}", s_dato))
 
             # Grado que tenía el militar cuando se tramitó este sumario
             from tpe_app.models import PM_SIM as PM_SIM_model
@@ -476,7 +483,7 @@ def export_person_historial_pdf(request, personal_id):
                     if actuado['memo']:
                         memo = actuado['memo']
                         entrega = _format_date(memo['fecha_recepcion']) if memo['fecha_recepcion'] else 'PENDIENTE'
-                        memo_txt = f"<i>Memorándum N° {memo['numero']}  —  Fecha: {_format_date(memo['fecha'])}  —  Entrega: {entrega}</i>"
+                        memo_txt = f"Memorándum N° {memo['numero']}  —  Fecha: {_format_date(memo['fecha'])}  —  Entrega: {entrega}"
                         ri = len(filas)
                         filas.append([Paragraph(memo_txt, s_memo), '', '', '', ''])
                         ts += [
@@ -562,7 +569,7 @@ def export_person_excel(request, personal_id):
         ("Arma:", personal.get_arma_display() or "N/A"),
         ("Especialidad:", personal.especialidad or "N/A"),
         ("Estado:", personal.get_estado_display()),
-        ("Fecha Promoción:", _format_date(personal.anio_promocion)),
+        ("Año de Egreso:", str(personal.anio_promocion) if personal.anio_promocion else "N/A"),
     ]
 
     for idx, (label, value) in enumerate(personal_data, start=2):
@@ -606,15 +613,7 @@ def export_person_excel(request, personal_id):
     row_idx = 2
     # Compilar todos los documentos por SIM
     for sim in historial['sumarios']:
-        hist_sim = {
-            'resoluciones': historial['resoluciones'].filter(sim=sim),
-            'segundas_resoluciones': historial['segundas_resoluciones'].filter(sim=sim),
-            'autos_tpe': historial['autos_tpe'].filter(sim=sim),
-            'recursos_apelacion': historial['recursos_apelacion'].filter(sim=sim),
-            'raees': historial['raees'].filter(sim=sim),
-            'autos_tsp': historial['autos_tsp'].filter(sim=sim),
-        }
-        documentos, info_tsp = _compilar_documentos(sim, hist_sim)
+        documentos, info_tsp = _compilar_documentos(sim, historial, pm=personal)
 
         for doc in documentos:
             ws_docs.cell(row=row_idx, column=1, value=sim.codigo)
@@ -673,8 +672,8 @@ def export_person_excel(request, personal_id):
     for res in historial['resoluciones']:
         eventos.append((res.fecha, "Resolución TPE", f"RES {res.numero}: {res.get_tipo_display()}"))
 
-    for rap in historial['recursos_apelacion']:
-        eventos.append((rap.fecha, "Apelación TSP", f"RAP {rap.numero or 'Pendiente'}: {rap.tipo or 'N/A'}"))
+    for rap in historial['apelaciones_tsp']:
+        eventos.append((rap.fecha_presentacion or rap.fecha_oficio, "Apelación TSP", f"RAP {rap.numero or 'Pendiente'} — Oficio {rap.numero_oficio or 'S/N'}"))
 
     # Ordenar por fecha
     eventos = sorted([e for e in eventos if e[0]], key=lambda x: x[0])
