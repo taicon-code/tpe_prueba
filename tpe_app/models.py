@@ -424,6 +424,13 @@ class SIM(models.Model):
         ('INSTITUCIONAL',             'Acto Institucional'),
     ]
 
+    ESTADOS_CONCLUIDOS = (
+        'PROCESO_CONCLUIDO_TPE',
+        'PROCESO_CONCLUIDO_TSP_TPE',
+        'PROCESO_EJECUTADO',
+        'INSTITUCIONAL_CONCLUIDO',
+    )
+
     ESTADO_JERARQUIA = {
         'PARA_AGENDA':               0,
         'OBSERVADO':                 0,
@@ -581,6 +588,64 @@ class SIM(models.Model):
     def tiene_reaperturas(self):
         return self.reaperturas.exists()
 
+    def recalcular_estado_desde_pm_sim(self):
+        """Recalcula estado y fase resumen del SIM a partir de sus PM_SIM."""
+        pms = list(self.pm_sim_set.all())
+        if not pms:
+            return
+        activos = [p for p in pms if not p.esta_concluido]
+        candidatos = activos if activos else pms
+        elegido = max(candidatos, key=lambda p: self.ESTADO_JERARQUIA.get(p.estado, 0))
+        if self.estado != elegido.estado or self.fase != elegido.fase:
+            self.estado = elegido.estado
+            self.fase = elegido.fase
+            SIM.objects.filter(pk=self.pk).update(estado=self.estado, fase=self.fase)
+
+    def resumen_estados_involucrados(self):
+        """Retorna conteo de involucrados totales, concluidos y en trámite."""
+        pms = list(self.pm_sim_set.all())
+        concluidos = sum(1 for p in pms if p.esta_concluido)
+        return {
+            'total': len(pms),
+            'concluidos': concluidos,
+            'en_proceso': len(pms) - concluidos,
+        }
+
+    def actualizar_fase_involucrados(self, fase=None, pm=None, estado=None):
+        """
+        Actualiza fase/estado en PM_SIM para un militar específico (pm) o para
+        los involucrados aún activos del sumario (cuando pm es None), y luego
+        recalcula el estado/fase resumen del SIM.
+        """
+        qs = self.pm_sim_set.all()
+        if pm is not None:
+            pm_id = pm.pk if hasattr(pm, 'pk') else pm
+            qs = qs.filter(pm_id=pm_id)
+        pms = list(qs)
+        if not pms:
+            # Fallback si aún no existen PM_SIM asociados
+            if fase:
+                self.fase = fase
+            if estado:
+                self.estado = estado
+            self.save()
+            return
+
+        for pm_sim in pms:
+            # Si es acto conjunto (pm=None), no revertir militares ya concluidos
+            # salvo que explícitamente se esté marcando conclusión/retorno/reapertura.
+            if pm is None and pm_sim.esta_concluido and fase not in (
+                'CONCLUIDO', 'CONCLUIDO_TSP_TPE', 'MEMORANDUM_RETORNADO',
+                'PENDIENTE_ARCHIVO', 'PARA_AGENDA', 'INSTITUCIONAL',
+            ):
+                continue
+            if fase:
+                pm_sim.fase = fase
+            if estado:
+                pm_sim.estado = estado
+            pm_sim.save(recalcular=False)
+        self.recalcular_estado_desde_pm_sim()
+
     def save(self, *args, **kwargs):
         self.codigo    = self.codigo.upper()    if self.codigo    else self.codigo
         self.objeto    = self.objeto.upper()    if self.objeto    else self.objeto
@@ -630,6 +695,20 @@ class PM_SIM(models.Model):
         null=True, blank=True,
         verbose_name='Grado al momento del sumario'
     )
+    estado = models.CharField(
+        max_length=30, choices=SIM.ESTADO_CHOICES,
+        default='PARA_AGENDA', db_index=True,
+        verbose_name='Estado individual'
+    )
+    fase = models.CharField(
+        max_length=30, choices=SIM.FASE_CHOICES,
+        default='PARA_AGENDA', null=True, blank=True, db_index=True,
+        verbose_name='Fase individual del flujo'
+    )
+    fecha_conclusion = models.DateField(
+        null=True, blank=True,
+        verbose_name='Fecha de conclusión individual'
+    )
 
     class Meta:
         db_table            = 'pm_sim'
@@ -639,6 +718,36 @@ class PM_SIM(models.Model):
 
     def __str__(self):
         return f"{self.sim.codigo} — {self.pm}"
+
+    @property
+    def esta_concluido(self):
+        return self.estado in SIM.ESTADOS_CONCLUIDOS
+
+    def get_estado_badge_color(self):
+        """Verde si concluyó su proceso, naranja si sigue en trámite."""
+        return 'success' if self.esta_concluido else 'warning'
+
+    def save(self, *args, **kwargs):
+        recalcular = kwargs.pop('recalcular', True)
+        if not self.pk and self.sim_id and self.estado == 'PARA_AGENDA' and self.fase == 'PARA_AGENDA':
+            if self.sim.fase and self.sim.fase != 'PARA_AGENDA':
+                self.fase = self.sim.fase
+            if self.sim.estado and self.sim.estado != 'PARA_AGENDA':
+                self.estado = self.sim.estado
+
+        if self.fase and self.fase in SIM.FASE_A_ESTADO:
+            nuevo_estado = SIM.FASE_A_ESTADO[self.fase]
+            nivel_actual = SIM.ESTADO_JERARQUIA.get(self.estado, 0)
+            nivel_nuevo  = SIM.ESTADO_JERARQUIA.get(nuevo_estado, 0)
+            if nivel_nuevo >= nivel_actual:
+                self.estado = nuevo_estado
+
+        if self.esta_concluido and not self.fecha_conclusion:
+            self.fecha_conclusion = timezone.now().date()
+
+        super().save(*args, **kwargs)
+        if recalcular and self.sim_id:
+            self.sim.recalcular_estado_desde_pm_sim()
 
 
 # ============================================================

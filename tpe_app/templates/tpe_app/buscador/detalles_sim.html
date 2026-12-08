@@ -264,6 +264,12 @@
       </div>
       <span class="text-muted" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.6px;">
         {{ militares|length }} militar{% if militares|length != 1 %}es{% endif %} investigado{% if militares|length != 1 %}s{% endif %}
+        {% if resumen_estados.total > 1 %}
+          &bull; <span class="text-success fw-semibold">{{ resumen_estados.concluidos }} concluido{% if resumen_estados.concluidos != 1 %}s{% endif %}</span>
+          {% if resumen_estados.en_proceso %}
+            / <span class="fw-semibold" style="color:#d97706;">{{ resumen_estados.en_proceso }} en proceso</span>
+          {% endif %}
+        {% endif %}
       </span>
     </div>
 
@@ -279,11 +285,23 @@
         {% endif %}
 
         <div style="flex:1;min-width:0;">
-          <div class="nombre">{{ m.pm.get_grado_display|default:"" }} {{ m.pm.nombre }} {{ m.pm.paterno }}{% if m.pm.materno %} {{ m.pm.materno }}{% endif %}</div>
-          <div class="sub">
-            {% if m.pm.arma %}{{ m.pm.get_arma_display }}{% endif %}
-            {% if m.pm.especialidad %} &bull; {{ m.pm.especialidad }}{% endif %}
-            {% if m.pm.ci %} &bull; CI {{ m.pm.ci }}{% endif %}
+          <div class="nombre">{{ m.pm.get_grado_display|default:"" }}{% if m.pm.especialidad %} {{ m.pm.especialidad }}{% endif %} {{ m.pm.nombre }} {{ m.pm.paterno }}{% if m.pm.materno %} {{ m.pm.materno }}{% endif %}</div>
+          <div class="sub d-flex flex-wrap gap-1 align-items-center mt-1">
+            <span>
+              {% if m.pm.arma %}{{ m.pm.get_arma_display }}{% endif %}
+              {% if m.pm.ci %}{% if m.pm.arma %} &bull; {% endif %}CI {{ m.pm.ci }}{% endif %}
+            </span>
+            {% if m.pm_sim %}
+            <span class="badge {% if m.pm_sim.esta_concluido %}bg-success{% else %}text-dark{% endif %}"
+                  style="{% if not m.pm_sim.esta_concluido %}background:#f59e0b;{% endif %}font-size:.63rem;">
+              {{ m.pm_sim.get_estado_display }}
+            </span>
+            {% if m.pm_sim.fase %}
+            <span class="badge bg-light text-dark border" style="font-size:.61rem;">
+              {{ m.pm_sim.get_fase_display }}
+            </span>
+            {% endif %}
+            {% endif %}
           </div>
         </div>
 

@@ -133,6 +133,7 @@ class VocalTPEAdmin(admin.ModelAdmin):
 class PM_SIM_Inline(admin.TabularInline):
     model               = PM_SIM
     extra               = 1
+    fields              = ('pm', 'grado_en_fecha', 'estado', 'fase', 'fecha_conclusion')
     verbose_name        = "Militar investigado"
     verbose_name_plural = "Militares investigados"
 

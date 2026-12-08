@@ -326,10 +326,8 @@ def agendar_sumario(request):
 
             try:
                 with transaction.atomic():
-                    # Actualizar el sumario
-                    sumario.estado = 'PROCESO_EN_EL_TPE'
-                    sumario.fase = 'EN_DICTAMEN_1RA'
-                    sumario.save()
+                    # Actualizar el sumario e involucrados
+                    sumario.actualizar_fase_involucrados(fase='EN_DICTAMEN_1RA', estado='PROCESO_EN_EL_TPE')
 
                     # Crear ABOG_SIM: el primero es responsable de la carpeta
                     abogados_list = list(abogados)
@@ -406,9 +404,7 @@ def agendar_rr(request):
             rr.save()
 
             sim = rr.sim
-            if sim.fase == 'PARA_AGENDA_RR':
-                sim.fase = 'EN_DICTAMEN_RR'
-                sim.save()
+            sim.actualizar_fase_involucrados(fase='EN_DICTAMEN_RR', pm=rr.pm)
 
             custodia_admin2 = CustodiaSIM.objects.filter(
                 sim=rr.sim,
@@ -494,10 +490,8 @@ def agendar_auto_ejecutoria(request):
                             observacion=f'Agendado Ejecutoria — Sesión {agenda.numero}',
                         )
 
-                    # Avanzar fase
-                    if sim.fase in ['NOTIFICADO_RR', 'EN_ESPERA_RAP']:
-                        sim.fase = 'EN_AGENDA_EJECUTORIA'
-                        sim.save()
+                    # Avanzar fase de los involucrados activos
+                    sim.actualizar_fase_involucrados(fase='EN_AGENDA_EJECUTORIA')
 
                 fecha_str = agenda.fecha_prog.strftime('%d/%m/%Y') if agenda.fecha_prog else agenda.numero
                 messages.success(
@@ -913,9 +907,7 @@ def quitar_sim_de_agenda(request, ag_id, sim_id):
     with transaction.atomic():
         ABOG_SIM.objects.filter(sim=sim, agenda=agenda).delete()
         if not ABOG_SIM.objects.filter(sim=sim).exists():
-            sim.estado = 'PARA_AGENDA'
-            sim.fase = 'PARA_AGENDA'
-            sim.save()
+            sim.actualizar_fase_involucrados(fase='PARA_AGENDA', estado='PARA_AGENDA')
     messages.success(request, f'Sumario {sim.codigo} quitado de la Agenda {agenda.numero}. Vuelve al listado de pendientes.')
     return redirect('ver_agenda_detalle', ag_id=ag_id)
 
@@ -932,9 +924,7 @@ def quitar_rr_de_agenda(request, ag_id, rr_id):
         rr.abogado = None
         rr.save()
         sim = rr.sim
-        if sim.fase == 'EN_DICTAMEN_RR':
-            sim.fase = 'PARA_AGENDA_RR'
-            sim.save()
+        sim.actualizar_fase_involucrados(fase='PARA_AGENDA_RR', pm=rr.pm)
     messages.success(request, f'RR del sumario {rr.sim.codigo} quitado de la Agenda {agenda.numero}. Vuelve al listado de pendientes.')
     return redirect('ver_agenda_detalle', ag_id=ag_id)
 
@@ -1481,8 +1471,7 @@ def editar_agenda_resultado(request, ag_id):
                             abog_sim__agenda=agenda,
                         ).distinct()
                         for sim_ej in sims_ejecutoria:
-                            sim_ej.fase = 'EN_EJECUTORIA'
-                            sim_ej.save()
+                            sim_ej.actualizar_fase_involucrados(fase='EN_EJECUTORIA')
                         if sims_ejecutoria.exists():
                             msg += f' — {sims_ejecutoria.count()} sumario(s) de ejecutoria pasaron a EN_EJECUTORIA.'
                     elif agenda.estado == 'SUSPENDIDA':
@@ -1587,8 +1576,7 @@ def admin1_archivar_solicitud_directo(request, res_id):
 
     try:
         with transaction.atomic():
-            sim.fase = 'PENDIENTE_ARCHIVO'
-            sim.save()
+            sim.actualizar_fase_involucrados(fase='PENDIENTE_ARCHIVO', pm=res.pm)
             CustodiaSIM.objects.create(
                 sim=sim,
                 tipo_custodio='ARCHIVO',
@@ -1715,8 +1703,7 @@ def admin1_ordenar_archivo_sproda(request, sim_id):
         return redirect('admin1_dashboard')
 
     if request.method == 'POST':
-        sim.fase = 'PENDIENTE_ARCHIVO'
-        sim.save()
+        sim.actualizar_fase_involucrados(fase='PENDIENTE_ARCHIVO')
         messages.success(
             request,
             f"✅ Archivo SPRODA ordenado para SIM {sim.codigo}. Admin2 recibirá la instrucción."
@@ -1853,8 +1840,7 @@ def sim_institucional_detalle(request, sim_id):
     back_url     = _dashboard_url_para_rol(request.perfil.rol)
 
     if request.method == 'POST' and 'concluir' in request.POST:
-        sim.estado = 'INSTITUCIONAL_CONCLUIDO'
-        sim.save(update_fields=['estado'])
+        sim.actualizar_fase_involucrados(estado='INSTITUCIONAL_CONCLUIDO')
         messages.success(request, 'Acto institucional marcado como concluido.')
         return redirect('sim_institucional_detalle', sim_id=sim.pk)
 

@@ -828,10 +828,12 @@ def export_sim_pdf(request, sim_id):
 
     # ── MILITARES INVESTIGADOS ──────────────────────────────────────────────
     if militares:
+        from ..models import PM_SIM
+        pm_sims_map = {ps.pm_id: ps for ps in PM_SIM.objects.filter(sim=sim)}
         story.append(Paragraph("<u>MILITARES INVESTIGADOS</u>", s_seccion))
         story.append(Spacer(1, 4))
 
-        col_militares = [usable_w * 0.16, usable_w * 0.18, usable_w * 0.24, usable_w * 0.24, usable_w * 0.18]
+        col_militares = [usable_w * 0.14, usable_w * 0.16, usable_w * 0.20, usable_w * 0.20, usable_w * 0.13, usable_w * 0.17]
 
         filas_mil = [[
             Paragraph('GRADO', s_th),
@@ -839,18 +841,22 @@ def export_sim_pdf(request, sim_id):
             Paragraph('AP. PATERNO', s_th),
             Paragraph('AP. MATERNO', s_th),
             Paragraph('C.I.', s_th),
+            Paragraph('ESTADO', s_th),
         ]]
 
         for militar in militares:
             grado_txt = militar.get_grado_display() or 'N/A'
             if militar.especialidad:
                 grado_txt += f'\n{militar.especialidad}'
+            ps = pm_sims_map.get(militar.pk)
+            estado_txt = ps.get_estado_display() if ps else sim.get_estado_display()
             filas_mil.append([
                 Paragraph(grado_txt, s_td_c),
                 Paragraph(militar.nombre or 'N/A', s_td),
                 Paragraph(militar.paterno or 'N/A', s_td),
                 Paragraph(militar.materno or 'N/A', s_td),
                 Paragraph(str(militar.ci) if militar.ci else 'N/A', s_td_c),
+                Paragraph(estado_txt, s_td_c),
             ])
 
         tabla_mil = Table(filas_mil, colWidths=col_militares, repeatRows=1)

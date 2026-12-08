@@ -67,9 +67,8 @@ def crear_auto_ejecutoria(request, origen, origen_id):
             auto.pm  = pm
             auto.resolucion = resolucion_link
             auto.save()
-            # Auto emitido: SIM pasa a EJECUTORIA_PARA_NOTIFICAR (Admin2 recibe, Admin3 notifica)
-            sim.fase = 'EJECUTORIA_PARA_NOTIFICAR'
-            sim.save()
+            # Auto emitido: el militar pasa a EJECUTORIA_PARA_NOTIFICAR
+            sim.actualizar_fase_involucrados(fase='EJECUTORIA_PARA_NOTIFICAR', pm=pm)
             messages.success(request, f"Auto de Ejecutoria {auto.numero or ''} registrado. Admin2 debe recibirlo y Admin3 notificará.")
             return redirect('pendientes_ejecutoria')
     else:

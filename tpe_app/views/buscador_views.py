@@ -7,7 +7,7 @@ from django.db.models.functions import Replace, Collate
 from django.core.exceptions import ValidationError
 
 from ..decorators import rol_requerido, ROLES_OPERATIVOS, ROLES_REGISTRO_PM
-from ..models import SIM, PM, AUTOTPE, ActuadoTSP, Resolucion, ApelacionTSP, DocumentoAdjunto, CustodiaSIM
+from ..models import SIM, PM, PM_SIM, AUTOTPE, ActuadoTSP, Resolucion, ApelacionTSP, DocumentoAdjunto, CustodiaSIM
 from ..utils.upload_validators import validar_imagen, validar_pdf
 from ..utils.audit import log_acceso
 
@@ -247,7 +247,7 @@ def buscador_dashboard(request):
     if codigo_sim:
         resultados_sim = list(
             SIM.objects.filter(codigo__icontains=codigo_sim)
-            .prefetch_related('abogados', 'militares')
+            .prefetch_related('abogados', 'militares', 'pm_sim_set__pm')
             .distinct()[:20]
         )
 
@@ -315,6 +315,7 @@ def detalles_sim(request, sim_id):
     actuados_tsp = ActuadoTSP.objects.filter(sim=sim, apelacion_tsp=None).order_by('fecha')
 
     # Agrupar actuados por militar con paneles TPE y TSP separados
+    pm_sims = {ps.pm_id: ps for ps in PM_SIM.objects.filter(sim=sim)}
     militares_con_docs = []
     for pm_obj in militares:
         res_primera  = resoluciones.filter(pm=pm_obj, instancia='PRIMERA').order_by('fecha')
@@ -342,6 +343,7 @@ def detalles_sim(request, sim_id):
 
         militares_con_docs.append({
             'pm':              pm_obj,
+            'pm_sim':          pm_sims.get(pm_obj.pk),
             'resoluciones':    res_primera,
             'rrs':             rrs_del_pm,
             'autos_tpe':       autos_del_pm,
@@ -366,6 +368,7 @@ def detalles_sim(request, sim_id):
         'sim': sim,
         'militares': militares,
         'militares_con_docs': militares_con_docs,
+        'resumen_estados': sim.resumen_estados_involucrados(),
         'actuados_tsp': actuados_tsp,
         'custodia_historial': custodia_historial,
         'custodia_actual': custodia_actual,

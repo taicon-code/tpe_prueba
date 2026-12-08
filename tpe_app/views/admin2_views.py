@@ -696,9 +696,7 @@ def admin2_confirmar_archivo_sproda(request, sim_id):
     if request.method == 'POST':
         observacion = request.POST.get('observacion', '').strip()
         with transaction.atomic():
-            sim.fase = 'CONCLUIDO'
-            sim.estado = 'PROCESO_CONCLUIDO_TPE'
-            sim.save()
+            sim.actualizar_fase_involucrados(fase='CONCLUIDO', estado='PROCESO_CONCLUIDO_TPE')
             # Registrar en historial de custodia
             CustodiaSIM.objects.create(
                 sim=sim,
@@ -751,12 +749,7 @@ def admin2_registrar_retorno_memo(request, auto_id):
                         memo.fecha_entrega = fecha
                         memo.save(update_fields=['fecha_entrega'])
                     sim = auto.sim
-                    # Guardia multi-persona: no avanzar si otro militar del SIM
-                    # tiene proceso activo en instancia externa (TSP o cumplimiento).
-                    ESTADOS_ACTIVOS_EXTERNOS = {'PROCESO_EN_EL_TSP', 'CUMPLIMIENTO_EN_TPE'}
-                    if sim.estado not in ESTADOS_ACTIVOS_EXTERNOS:
-                        sim.fase = 'MEMORANDUM_RETORNADO'
-                        sim.save()
+                    sim.actualizar_fase_involucrados(fase='MEMORANDUM_RETORNADO', pm=auto.pm)
                 messages.success(
                     request,
                     f"✅ Retorno de memorándum registrado. SIM {sim.codigo}: Proceso Ejecutado."
@@ -796,11 +789,9 @@ def admin2_registrar_rap(request):
                     # Crear el RAP con solo datos iniciales
                     rap = form.save()
 
-                    # Actualizar fase del SIM si aún no está en EN_ESPERA_RAP
+                    # Actualizar fase individual del militar que presentó el RAP
                     sim = rap.sim
-                    if sim.fase not in ['EN_ESPERA_RAP', 'ELEVADO_TSP', 'PROCESO_EN_EL_TSP']:
-                        sim.fase = 'EN_ESPERA_RAP'
-                        sim.save()
+                    sim.actualizar_fase_involucrados(fase='EN_ESPERA_RAP', pm=rap.pm)
 
                     messages.success(
                         request,
@@ -931,10 +922,9 @@ def admin2_registrar_salida_tsp(request, rap_id):
                         observacion=f'RAP {rap.numero} elevado al TSP'
                     )
 
-                    # Cambiar fase a ELEVADO_TSP → PROCESO_EN_EL_TSP
+                    # Cambiar fase individual del recurrente a ELEVADO_TSP → PROCESO_EN_EL_TSP
                     sim = rap.sim
-                    sim.fase = 'ELEVADO_TSP'
-                    sim.save()
+                    sim.actualizar_fase_involucrados(fase='ELEVADO_TSP', pm=rap.pm)
 
                     messages.success(
                         request,
@@ -1029,10 +1019,8 @@ def admin2_registrar_salida_carpeta(request, sim_id):
                     estado='RECIBIDA_CONFORME',
                 )
 
-                # Transicionar el SIM a CONCLUIDO
-                sim.fase = 'CONCLUIDO'
-                sim.estado = 'PROCESO_CONCLUIDO_TPE'
-                sim.save()
+                # Transicionar el SIM e involucrados a CONCLUIDO
+                sim.actualizar_fase_involucrados(fase='CONCLUIDO', estado='PROCESO_CONCLUIDO_TPE')
 
                 destino_display = custodia_salida.get_destino_final_display() if destino_final else destino_final
                 messages.success(
@@ -1128,9 +1116,7 @@ def registrar_rr(request):
             rr.save()
 
             sim = rr.sim
-            if sim.fase in ['1RA_RESOLUCION', 'NOTIFICADO_1RA', 'EN_ESPERA_RR']:
-                sim.fase = 'PARA_AGENDA_RR'
-                sim.save()
+            sim.actualizar_fase_involucrados(fase='PARA_AGENDA_RR', pm=rr.pm)
 
             CustodiaSIM.objects.create(
                 sim=rr.sim,

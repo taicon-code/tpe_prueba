@@ -294,9 +294,7 @@ def abogado_res_crear(request, sim_id: int, dictamen_id: int):
                         tipo=res_tipo,
                         texto=res_resol,
                     )
-                    if sim.fase == 'EN_DICTAMEN_1RA':
-                        sim.fase = '1RA_RESOLUCION'
-                        sim.save()
+                    sim.actualizar_fase_involucrados(fase='1RA_RESOLUCION', pm=dictamen.pm)
                 messages.success(request, f"✅ RES creada ({res_num}).")
                 return redirect("abogado_sumario_detalle", sim_id=sim.pk)
             except Exception as exc:
@@ -383,10 +381,8 @@ def abogado_rr_crear(request, sim_id: int, res_id: int):
                     )
                     display_num = nuevo_rr.numero or 'S/N'
 
-                # Avanzar fase a 2DA_RESOLUCION al emitir el RR
-                if sim.fase in ('EN_DICTAMEN_RR', 'PARA_AGENDA_RR', 'EN_ESPERA_RR'):
-                    sim.fase = '2DA_RESOLUCION'
-                    sim.save()
+                # Avanzar fase a 2DA_RESOLUCION al emitir el RR para ese militar
+                sim.actualizar_fase_involucrados(fase='2DA_RESOLUCION', pm=res.pm)
 
             messages.success(request, f"✅ RR completado ({display_num}).")
             return redirect("abogado_sumario_detalle", sim_id=sim.pk)
@@ -495,12 +491,9 @@ def abogado_autotpe_ejecutoria_crear(request, sim_id: int):
                     texto=tpe_resol or None,
                 )
 
-                # Marcar SIM como concluido en el TPE solo si no hay otro militar
-                # cuyo proceso está activo en instancia externa (TSP o cumplimiento).
-                ESTADOS_ACTIVOS_EXTERNOS = {'PROCESO_EN_EL_TSP', 'CUMPLIMIENTO_EN_TPE'}
-                if sim.estado not in ESTADOS_ACTIVOS_EXTERNOS:
-                    sim.estado = 'PROCESO_CONCLUIDO_TPE'
-                    sim.save()
+                # Marcar el proceso individual del militar como concluido en el TPE
+                # y recalcular el estado resumen del SIM sin afectar a otros involucrados
+                sim.actualizar_fase_involucrados(estado='PROCESO_CONCLUIDO_TPE', pm=resolucion.pm)
 
                 messages.success(request, f"✅ Auto de Ejecutoria {tpe_num or 'S/N'} creado correctamente")
                 return redirect("abogado_sumario_detalle", sim_id=sim.pk)

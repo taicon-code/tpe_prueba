@@ -1567,8 +1567,14 @@
             style="color: #185FA5; text-decoration: underline; cursor: pointer; font-weight: 700;">{{ sim.codigo }}</a>
         </td>
         <td>
-          {% for militar in sim.militares.all %}
-          <div style="font-size: 0.85rem; margin-bottom: 4px;">{{ militar.grado }} {{ militar.nombre }} {{ militar.paterno }}</div>
+          {% for ps in sim.pm_sim_set.all %}
+          <div style="font-size: 0.85rem; margin-bottom: 4px;">
+            <span class="badge {% if ps.esta_concluido %}bg-success{% else %}text-dark{% endif %}"
+                  style="{% if not ps.esta_concluido %}background:#f59e0b;{% endif %}font-size:0.68rem;">
+              {{ ps.get_estado_display }}{% if ps.fase %} — {{ ps.get_fase_display }}{% endif %}
+            </span>
+            {{ ps.pm.get_grado_display|default:ps.pm.grado }}{% if ps.pm.especialidad %} {{ ps.pm.especialidad }}{% endif %} {{ ps.pm.nombre }} {{ ps.pm.paterno }}{% if ps.pm.materno %} {{ ps.pm.materno }}{% endif %}
+          </div>
           {% empty %}
           <span style="color: #999;">—</span>
           {% endfor %}

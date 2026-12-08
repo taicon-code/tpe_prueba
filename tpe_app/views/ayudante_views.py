@@ -195,18 +195,12 @@ def ayudante_registrar_res(request):
                     else:
                         messages.success(request, f'Resolución {res.numero} registrada exitosamente')
 
-                    # Actualizar la fase del SIM si es necesario
+                    # Actualizar la fase individual del militar (y recalcular SIM)
                     sim = res.sim
-                    fases_avanzadas = ['2DA_RESOLUCION', 'EN_ESPERA_RR', 'PARA_AGENDA_RR', 'EN_DICTAMEN_RR',
-                                       'NOTIFICADO_RR', 'ELEVADO_TSP', 'CONCLUIDO']
-                    if form.cleaned_data.get('notif_tipo') and sim.fase not in fases_avanzadas:
-                        sim.fase = 'EN_ESPERA_RR'
-                        sim.estado = 'PROCESO_EN_EL_TPE'
-                        sim.save()
-                    elif sim.fase not in ['1RA_RESOLUCION'] + fases_avanzadas:
-                        sim.fase = '1RA_RESOLUCION'
-                        sim.estado = 'PROCESO_EN_EL_TPE'
-                        sim.save()
+                    if form.cleaned_data.get('notif_tipo'):
+                        sim.actualizar_fase_involucrados(fase='EN_ESPERA_RR', estado='PROCESO_EN_EL_TPE', pm=res.pm)
+                    else:
+                        sim.actualizar_fase_involucrados(fase='1RA_RESOLUCION', estado='PROCESO_EN_EL_TPE', pm=res.pm)
 
                     return redirect('ayudante_lista_res')
             except Exception as e:
@@ -240,9 +234,8 @@ def ayudante_registrar_notificacion(request, res_id):
                     notif = form.save(commit=False)
                     notif.resolucion = res
                     notif.save()
-                    if res.instancia == 'PRIMERA' and res.sim.fase == '1RA_RESOLUCION':
-                        res.sim.fase = 'EN_ESPERA_RR'
-                        res.sim.save()
+                    if res.instancia == 'PRIMERA':
+                        res.sim.actualizar_fase_involucrados(fase='EN_ESPERA_RR', pm=res.pm)
                     messages.success(request, f'Notificación de RES {res.numero} registrada exitosamente')
                     if next_url:
                         return redirect(next_url)
@@ -302,12 +295,9 @@ def ayudante_registrar_rap(request):
                     else:
                         messages.success(request, f'Recurso de Apelación {rap.numero} registrado exitosamente')
 
-                    # Actualizar fase del SIM
+                    # Actualizar fase individual del recurrente
                     sim = rap.sim
-                    if sim.fase not in ['ELEVADO_TSP', 'CONCLUIDO']:
-                        sim.fase = 'ELEVADO_TSP'
-                        sim.estado = 'PROCESO_EN_EL_TSP'
-                        sim.save()
+                    sim.actualizar_fase_involucrados(fase='ELEVADO_TSP', estado='PROCESO_EN_EL_TSP', pm=rap.pm)
 
                     return redirect('ayudante_dashboard')
             except Exception as e:
@@ -402,19 +392,15 @@ def ayudante_registrar_autotpe(request):
 
                     # Actualizar fase/estado del SIM según el tipo de auto registrado.
                     # Guardia multi-persona: si el SIM ya está en un estado de proceso
-                    # externo activo (TSP, cumplimiento), no avanzar por el auto de
-                    # otro militar — el SIM solo avanza cuando ese proceso externo concluya.
-                    ESTADOS_ACTIVOS_EXTERNOS = {'PROCESO_EN_EL_TSP', 'CUMPLIMIENTO_EN_TPE'}
                     if autotpe.tipo == 'AUTO_EJECUTORIA':
                         sim = form.cleaned_data['sim']
-                        if sim.estado not in ESTADOS_ACTIVOS_EXTERNOS:
-                            if has_memo:
-                                sim.fase = 'MEMORANDUM_RETORNADO'
-                            elif form.cleaned_data.get('notif_tipo'):
-                                sim.fase = 'EJECUTORIA_NOTIFICADA'
-                            else:
-                                sim.fase = 'EN_EJECUTORIA'
-                            sim.save()
+                        if has_memo:
+                            nueva_fase_auto = 'MEMORANDUM_RETORNADO'
+                        elif form.cleaned_data.get('notif_tipo'):
+                            nueva_fase_auto = 'EJECUTORIA_NOTIFICADA'
+                        else:
+                            nueva_fase_auto = 'EN_EJECUTORIA'
+                        sim.actualizar_fase_involucrados(fase=nueva_fase_auto, pm=autotpe.pm)
 
                     return redirect('ayudante_dashboard')
             except Exception as e:
@@ -449,9 +435,7 @@ def ayudante_registrar_notificacion_rr(request, rr_id):
                     notif.resolucion = rr
                     notif.save()
                     sim = rr.sim
-                    if sim.fase in ['2DA_RESOLUCION', 'NOTIFICACION_RR']:
-                        sim.fase = 'NOTIFICADO_RR'
-                        sim.save(update_fields=['fase', 'estado'])
+                    sim.actualizar_fase_involucrados(fase='NOTIFICADO_RR', pm=rr.pm)
                     messages.success(request, f'Notificación de RR {rr.numero} registrada exitosamente')
                     if next_url:
                         return redirect(next_url)
@@ -495,15 +479,9 @@ def ayudante_registrar_notificacion_auto(request, auto_id):
                     notif.autotpe = auto
                     notif.save()
                     if auto.tipo == 'AUTO_EJECUTORIA' and auto.sim:
-                        sim = auto.sim
-                        if sim.fase == 'EJECUTORIA_PARA_NOTIFICAR':
-                            sim.fase = 'EJECUTORIA_NOTIFICADA'
-                            sim.save()
+                        auto.sim.actualizar_fase_involucrados(fase='EJECUTORIA_NOTIFICADA', pm=auto.pm)
                     elif auto.tipo == 'AUTO_CUMPLIMIENTO' and auto.sim:
-                        sim = auto.sim
-                        if sim.fase not in ['CUMPLIMIENTO_NOTIFICADO', 'CONCLUIDO_TSP_TPE']:
-                            sim.fase = 'CUMPLIMIENTO_NOTIFICADO'
-                            sim.save()
+                        auto.sim.actualizar_fase_involucrados(fase='CUMPLIMIENTO_NOTIFICADO', pm=auto.pm)
                     messages.success(request, f'Notificación de Auto {auto.numero} registrada exitosamente')
                     if next_url:
                         return redirect(next_url)
@@ -856,14 +834,10 @@ def ayudante_wizard_paso3(request, sim_id, pm_id=None):
                         )
                         notif.save()
 
-                    fases_pos_rr = ['EN_ESPERA_RR', 'PARA_AGENDA_RR', 'EN_DICTAMEN_RR', '2DA_RESOLUCION',
-                                    'NOTIFICADO_1RA', 'NOTIFICADO_RR', 'ELEVADO_TSP', 'CONCLUIDO']
-                    if res_notif_tipo and sim.fase not in fases_pos_rr:
-                        sim.fase = 'EN_ESPERA_RR'
-                        sim.save()
-                    elif not res_notif_tipo and sim.fase not in ['1RA_RESOLUCION'] + fases_pos_rr:
-                        sim.fase = '1RA_RESOLUCION'
-                        sim.save()
+                    if res_notif_tipo:
+                        sim.actualizar_fase_involucrados(fase='EN_ESPERA_RR', pm=pm)
+                    else:
+                        sim.actualizar_fase_involucrados(fase='1RA_RESOLUCION', pm=pm)
 
                 elif guardar_res and not res_form.is_valid():
                     errores = True
@@ -895,9 +869,7 @@ def ayudante_wizard_paso3(request, sim_id, pm_id=None):
                             )
                             notif.save()
 
-                        if sim.fase not in ['2DA_RESOLUCION', 'NOTIFICADO_RR', 'ELEVADO_TSP', 'CONCLUIDO']:
-                            sim.fase = '2DA_RESOLUCION'
-                            sim.save()
+                        sim.actualizar_fase_involucrados(fase='2DA_RESOLUCION', pm=rr.pm)
                     else:
                         errores = True
 
@@ -1058,10 +1030,7 @@ def ayudante_wizard_paso4(request, sim_id, pm_id=None):
                         apelacion.sim = sim
                         apelacion.pm = pm
                         apelacion.save()
-                        if sim.fase not in ['ELEVADO_TSP', 'CONCLUIDO']:
-                            sim.fase = 'ELEVADO_TSP'
-                            sim.estado = 'PROCESO_EN_EL_TSP'
-                            sim.save()
+                        sim.actualizar_fase_involucrados(fase='ELEVADO_TSP', estado='PROCESO_EN_EL_TSP', pm=pm)
                         apelacion_existente = apelacion
                         # Notificación de apelacion
                         apelacion_notif_tipo = request.POST.get('apelacion_notif_tipo', '').strip()
@@ -1106,9 +1075,7 @@ def ayudante_wizard_paso4(request, sim_id, pm_id=None):
                     else:
                         autotsp_existente = actuado
                         if actuado and actuado.es_pronunciamiento_final:
-                            sim.estado = 'CUMPLIMIENTO_EN_TPE'
-                            sim.fase = 'RECIBIDO_TSP'
-                            sim.save()
+                            sim.actualizar_fase_involucrados(fase='RECIBIDO_TSP', estado='CUMPLIMIENTO_EN_TPE', pm=pm)
 
                 if not errores:
                     messages.success(request, 'Documentos guardados correctamente.')
@@ -1167,9 +1134,7 @@ def ayudante_wizard_resumen(request, sim_id):
         estados_validos = [c[0] for c in SIM.ESTADO_CHOICES]
         fases_validas   = [c[0] for c in SIM.FASE_CHOICES]
         if nuevo_estado in estados_validos and nueva_fase in fases_validas:
-            sim.estado = nuevo_estado
-            sim.fase   = nueva_fase
-            sim.save()
+            sim.actualizar_fase_involucrados(fase=nueva_fase, estado=nuevo_estado)
             messages.success(request, f'Estado y fase del SIM {sim.codigo} actualizados correctamente.')
         else:
             messages.error(request, 'Valor de estado o fase no válido.')
