@@ -10,1723 +10,1726 @@
 <span class="sb-group-label">Panel Principal</span>
 {% if rol == 'MASTER' or rol == 'ADMINISTRADOR' %}
 <a href="{% url 'admin_dashboard' %}" class="sb-link">
-{% elif rol == 'AYUDANTE' %}
-<a href="{% url 'ayudante_dashboard' %}" class="sb-link">
-{% elif rol == 'ADMIN1_AGENDADOR' or rol == 'ADMINISTRATIVO' %}
-<a href="{% url 'admin1_dashboard' %}" class="sb-link">
-{% elif rol == 'ADMIN2_ARCHIVO' %}
-<a href="{% url 'admin2_dashboard' %}" class="sb-link">
-{% elif rol == 'ADMIN3_NOTIFICADOR' %}
-<a href="{% url 'admin3_dashboard' %}" class="sb-link">
-{% elif rol == 'ABOG1_ASESOR' or rol == 'ABOG2_AUTOS' or rol == 'ABOG3_BUSCADOR' or rol == 'ABOGADO' %}
-<a href="{% url 'abogado_dashboard' %}" class="sb-link">
-{% elif rol == 'SECRETARIO_ACTAS' %}
-<a href="{% url 'vocal_dashboard' %}" class="sb-link">
-{% elif rol == 'ASESOR_JEFE' %}
-<a href="{% url 'asesor_jefe_dashboard' %}" class="sb-link">
-{% else %}
-<a href="{% url 'buscador_dashboard' %}" class="sb-link">
-{% endif %}
-  <span class="lk-icon">🏠</span>
-  <span class="lk-text">Inicio</span>
-</a>
-{% endwith %}
-<hr class="sb-divider">
-<span class="sb-group-label">Búsqueda</span>
-<a href="{% url 'buscador_dashboard' %}" class="sb-link active">
-  <span class="lk-icon">🔍</span>
-  <span class="lk-text">Búsqueda Individual</span>
-</a>
-<a href="{% url 'busqueda_lotes' %}" class="sb-link">
-  <span class="lk-icon">📋</span>
-  <span class="lk-text">Búsqueda por Lotes</span>
-</a>
-<hr class="sb-divider">
-<a href="{% url 'logout' %}" class="sb-link">
-  <span class="lk-icon">🚪</span>
-  <span class="lk-text">Cerrar Sesión</span>
-</a>
-{% endif %}
-{% endblock sidebar_nav %}
-
-{% block content %}
-<style>
-  /* Tabs */
-  .tabs-nav {
-    display: flex;
-    gap: 0;
-    margin-bottom: 0;
-    background: #f3f4f6;
-    border-radius: 12px 12px 0 0;
-    overflow: hidden;
-  }
-
-  .tab-link {
-    flex: 1;
-    padding: 12px 16px;
-    text-align: center;
-    background: #f3f4f6;
-    border: none;
-    cursor: pointer;
-    font-weight: 600;
-    color: #666;
-    font-size: 0.95rem;
-    transition: all 0.2s;
-    text-decoration: none;
-    display: inline-block;
-  }
-
-  .tab-link:hover {
-    background: #e5e7eb;
-    color: #333;
-  }
-
-  .tab-link.active {
-    background: linear-gradient(135deg, #185FA5 0%, #1a3a52 100%);
-    color: #fff;
-  }
-
-  .tab-content {
-    display: none;
-  }
-
-  .tab-content.active {
-    display: block;
-  }
-
-  .search-container {
-    background: linear-gradient(135deg, #185FA5 0%, #1a3a52 100%);
-    border-radius: 12px;
-    padding: 2rem;
-    margin-bottom: 2rem;
-    color: #fff;
-  }
-
-  .search-container h1 {
-    font-size: 1.5rem;
-    font-weight: 700;
-    margin-bottom: 0.5rem;
-  }
-
-  .search-container p {
-    font-size: 0.95rem;
-    opacity: 0.85;
-    margin-bottom: 1.5rem;
-  }
-
-  .search-box {
-    display: flex;
-    gap: 10px;
-  }
-
-  .search-box input {
-    flex: 1;
-    padding: 12px 16px;
-    border: none;
-    border-radius: 8px;
-    font-size: 1rem;
-    font-family: inherit;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  }
-
-  .search-box input:focus {
-    outline: 2px solid #7ba7f0;
-  }
-
-  .search-box button {
-    background: #f59e0b;
-    color: #1a1a1a;
-    border: none;
-    padding: 12px 24px;
-    border-radius: 8px;
-    font-size: 0.95rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: background 0.15s;
-  }
-
-  .search-box button:hover {
-    background: #d97706;
-  }
-
-  .search-info {
-    font-size: 0.85rem;
-    opacity: 0.7;
-    margin-top: 0.75rem;
-  }
-
-  /* Resultados */
-  .results-section {
-    margin-bottom: 2rem;
-  }
-
-  .section-title {
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: #185FA5;
-    margin-bottom: 1rem;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .result-badge {
-    background: #e8f0fe;
-    color: #185FA5;
-    padding: 4px 12px;
-    border-radius: 20px;
-    font-size: 0.8rem;
-    font-weight: 700;
-  }
-
-  /* PM Cards */
-  .pm-cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 1.2rem;
-    margin-bottom: 2rem;
-  }
-
-  .pm-card {
-    background: #fff;
-    border-radius: 12px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-    border: 1px solid #f0f0f0;
-    overflow: hidden;
-    transition: all 0.2s;
-    cursor: pointer;
-  }
-
-  .pm-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
-    border-color: #185FA5;
-  }
-
-  .pm-card-header {
-    background: linear-gradient(135deg, #e8f0fe 0%, #dbeafe 100%);
-    padding: 1.5rem;
-    text-align: center;
-    border-bottom: 2px solid #f0f0f0;
-  }
-
-  .pm-card-header h3 {
-    margin: 0 0 0.5rem 0;
-    color: #185FA5;
-    font-size: 1rem;
-    font-weight: 700;
-  }
-
-  .pm-card-header p {
-    margin: 5px 0;
-    color: #666;
-    font-size: 0.85rem;
-  }
-
-  .pm-card-body {
-    padding: 1rem;
-    font-size: 0.9rem;
-  }
-
-  .pm-card-body .info-row {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 8px;
-    border-bottom: 1px solid #f5f5f5;
-    padding-bottom: 8px;
-  }
-
-  .pm-card-body .label {
-    font-weight: 600;
-    color: #185FA5;
-  }
-
-  .pm-card-body .value {
-    color: #666;
-  }
-
-  /* SIM Table */
-  .sim-table {
-    width: 100%;
-    border-collapse: collapse;
-    background: #fff;
-    border-radius: 8px;
-    overflow: hidden;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-    margin-bottom: 2rem;
-  }
-
-  .sim-table thead {
-    background: #185FA5;
-    color: #fff;
-  }
-
-  .sim-table thead th {
-    padding: 12px;
-    text-align: left;
-    font-weight: 700;
-    font-size: 0.95rem;
-  }
-
-  .sim-table tbody tr {
-    border-bottom: 1px solid #f0f0f0;
-  }
-
-  .sim-table tbody tr:hover {
-    background: #f9fafb;
-  }
-
-  .sim-table tbody td {
-    padding: 12px;
-    font-size: 0.9rem;
-  }
-
-  .sim-codigo {
-    font-weight: 700;
-    color: #185FA5;
-  }
-
-  /* Historial Completo */
-  .historial-container {
-    background: #fff;
-    border-radius: 12px;
-    padding: 2rem;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-    margin-bottom: 2rem;
-  }
-
-  .historial-header {
-    border-bottom: 2px solid #185FA5;
-    padding-bottom: 1.5rem;
-    margin-bottom: 1.5rem;
-  }
-
-  .historial-header h2 {
-    margin: 0 0 0.5rem 0;
-    color: #185FA5;
-    font-size: 1.3rem;
-  }
-
-  .historial-datos {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 1rem;
-    margin-top: 1rem;
-  }
-
-  .dato-item {
-    font-size: 0.9rem;
-  }
-
-  .dato-label {
-    font-weight: 700;
-    color: #185FA5;
-  }
-
-  .dato-valor {
-    color: #666;
-  }
-
-  /* Export Buttons */
-  .export-buttons {
-    display: flex;
-    gap: 12px;
-    margin: 1.5rem 0;
-  }
-
-  .btn-export {
-    padding: 10px 18px;
-    border: none;
-    border-radius: 8px;
-    font-size: 0.9rem;
-    font-weight: 600;
-    cursor: pointer;
-    text-decoration: none;
-    display: inline-block;
-    transition: all 0.2s;
-  }
-
-  .btn-export-pdf {
-    background: #3b82f6;
-    color: #fff;
-  }
-
-  .btn-export-pdf:hover {
-    background: #2563eb;
-  }
-
-  .btn-export-excel {
-    background: #10b981;
-    color: #fff;
-  }
-
-  .btn-export-excel:hover {
-    background: #059669;
-  }
-
-  /* Sumarios Panel */
-  .sumarios-panel {
-    background: #fff;
-    border-radius: 8px;
-    padding: 1.5rem;
-    margin-bottom: 1.5rem;
-    border-left: 4px solid #185FA5;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-  }
-
-  .sumarios-panel h3 {
-    margin: 0 0 1rem 0;
-    color: #185FA5;
-    font-size: 1.05rem;
-  }
-
-  .sumario-item {
-    background: #f9fafb;
-    padding: 1rem;
-    border-radius: 6px;
-    margin-bottom: 0.75rem;
-  }
-
-  .sumario-codigo {
-    font-weight: 700;
-    color: #185FA5;
-    font-size: 0.95rem;
-  }
-
-  .sumario-info {
-    margin-top: 0.5rem;
-    font-size: 0.85rem;
-    color: #666;
-  }
-
-  /* Empty state */
-  .empty-state {
-    text-align: center;
-    padding: 3rem;
-    color: #999;
-  }
-
-  .empty-state p {
-    font-size: 1rem;
-    margin: 0.5rem 0;
-  }
-
-  .error-message {
-    background: #fee2e2;
-    border: 1px solid #fca5a5;
-    color: #991b1b;
-    padding: 1rem;
-    border-radius: 8px;
-    margin-bottom: 1.5rem;
-  }
-
-  .success-message {
-    background: #d1fae5;
-    border: 1px solid #6ee7b7;
-    color: #065f46;
-    padding: 1rem;
-    border-radius: 8px;
-    margin-bottom: 1.5rem;
-  }
-
-  /* Stats */
-  .stats-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 1rem;
-    margin-top: 1.5rem;
-  }
-
-  .stat-box {
-    background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
-    border-radius: 8px;
-    padding: 1rem;
-    text-align: center;
-    border: 1px solid #bae6fd;
-  }
-
-  .stat-number {
-    font-size: 1.8rem;
-    font-weight: 700;
-    color: #185FA5;
-    margin-bottom: 0.5rem;
-  }
-
-  .stat-label {
-    font-size: 0.8rem;
-    color: #666;
-    font-weight: 600;
-  }
-
-  /* Documentos por Sumario - Estilos mejorados */
-  .actuados-container {
-    margin-bottom: 2rem;
-  }
-
-  .actuados-section-title {
-    color: #185FA5;
-    font-size: 1.1rem;
-    margin-bottom: 1.5rem;
-    border-bottom: 2px solid #185FA5;
-    padding-bottom: 0.5rem;
-    font-weight: 700;
-  }
-
-  .sumario-box {
-    background: #f9fafb;
-    border-left: 5px solid #185FA5;
-    padding: 1.5rem;
-    margin-bottom: 2rem;
-    border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-  }
-
-  .sumario-box-header {
-    margin-bottom: 1.5rem;
-    padding-bottom: 1rem;
-    border-bottom: 1px solid #e5e7eb;
-  }
-
-  .sumario-box-header h4 {
-    margin: 0 0 0.5rem 0;
-    color: #185FA5;
-    font-size: 1.05rem;
-    font-weight: 700;
-  }
-
-  .sumario-box-header-meta {
-    display: grid;
-    grid-template-columns: 3fr 1fr;
-    gap: 1rem;
-    font-size: 0.9rem;
-    color: #666;
-  }
-
-  .sumario-box-header-meta strong {
-    color: #185FA5;
-    font-weight: 700;
-    display: block;
-    margin-bottom: 2px;
-  }
-
-  /* Documentos */
-  .documento-item {
-    background: #fff;
-    border-radius: 8px;
-    margin-bottom: 1rem;
-    overflow: hidden;
-    border: 1px solid #e5e7eb;
-    transition: all 0.2s;
-  }
-
-  .documento-item:hover {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  }
-
-  .documento-header {
-    padding: 1rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    border-bottom: 1px solid #f0f0f0;
-  }
-
-  .documento-tipo-badge {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 700;
-    font-size: 0.95rem;
-  }
-
-  .documento-header-info {
-    flex: 1;
-    display: flex;
-    gap: 1.5rem;
-    align-items: center;
-  }
-
-  .documento-numero {
-    font-weight: 700;
-    font-size: 1rem;
-    color: var(--doc-color, #185FA5);
-  }
-
-  .documento-links {
-    display: flex;
-    gap: 6px;
-  }
-
-  .documento-links a {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 4px;
-    background: #f0f0f0;
-    color: inherit;
-    text-decoration: none;
-    font-size: 1rem;
-    transition: all 0.2s;
-  }
-
-  .documento-links a:hover {
-    background: rgba(0, 0, 0, 0.1);
-    transform: scale(1.1);
-  }
-
-  .documento-body {
-    padding: 1rem;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 1rem;
-    font-size: 0.9rem;
-  }
-
-  .documento-field {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .documento-field-label {
-    font-weight: 700;
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 4px;
-    opacity: 0.8;
-  }
-
-  .documento-field-value {
-    color: #333;
-    word-break: break-word;
-    line-height: 1.4;
-  }
-
-  .documento-resolutiva {
-    grid-column: 1 / -1;
-    background: #f9fafb;
-    padding: 0.75rem;
-    border-left: 3px solid currentColor;
-    border-radius: 4px;
-  }
-
-  .documento-resolutiva-label {
-    font-weight: 700;
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 4px;
-    opacity: 0.8;
-    display: block;
-  }
-
-  .documento-memo {
-    grid-column: 1 / -1;
-    background: #fef3c7;
-    padding: 0.75rem;
-    border-left: 3px solid #f59e0b;
-    border-radius: 4px;
-  }
-
-  /* Colores específicos por tipo de documento */
-  .res-badge {
-    color: #001B48;
-  }
-
-  .rr-badge {
-    color: #2d82b5;
-  }
-
-  .auto-tpe-badge {
-    color: #018ABE;
-  }
-
-  .rap-badge {
-    color: #97CADB;
-  }
-
-  .raee-badge {
-    color: #06b6d4;
-  }
-
-  .auto-tsp-badge {
-    color: #10b981;
-  }
-
-  .documento-item.res {
-    --doc-color: #001B48;
-  }
-
-  .documento-item.rr {
-    --doc-color: #2d82b5;
-  }
-
-  .documento-item.auto-tpe {
-    --doc-color: #018ABE;
-  }
-
-  .documento-item.rap {
-    --doc-color: #97CADB;
-  }
-
-  .documento-item.raee {
-    --doc-color: #06b6d4;
-  }
-
-  .documento-item.auto-tsp {
-    --doc-color: #10b981;
-  }
-
-  .documento-item .documento-tipo-badge {
-    color: var(--doc-color, #185FA5);
-  }
-
-  .documento-item .documento-resolutiva {
-    border-left-color: var(--doc-color, #185FA5);
-  }
-
-  /* Sin actuados */
-  .sin-actuados {
-    color: #999;
-    font-style: italic;
-    text-align: center;
-    padding: 2rem;
-    background: #f9fafb;
-    border-radius: 8px;
-  }
-
-  /* ────────────────────────────────────────────────────
+  {% elif rol == 'AYUDANTE' %}
+  <a href="{% url 'ayudante_dashboard' %}" class="sb-link">
+    {% elif rol == 'ADMIN1_AGENDADOR' or rol == 'ADMINISTRATIVO' %}
+    <a href="{% url 'admin1_dashboard' %}" class="sb-link">
+      {% elif rol == 'ADMIN2_ARCHIVO' %}
+      <a href="{% url 'admin2_dashboard' %}" class="sb-link">
+        {% elif rol == 'ADMIN3_NOTIFICADOR' %}
+        <a href="{% url 'admin3_dashboard' %}" class="sb-link">
+          {% elif rol == 'ABOG1_ASESOR' or rol == 'ABOG2_AUTOS' or rol == 'ABOG3_BUSCADOR' or rol == 'ABOGADO' %}
+          <a href="{% url 'abogado_dashboard' %}" class="sb-link">
+            {% elif rol == 'SECRETARIO_ACTAS' %}
+            <a href="{% url 'vocal_dashboard' %}" class="sb-link">
+              {% elif rol == 'ASESOR_JEFE' %}
+              <a href="{% url 'asesor_jefe_dashboard' %}" class="sb-link">
+                {% else %}
+                <a href="{% url 'buscador_dashboard' %}" class="sb-link">
+                  {% endif %}
+                  <span class="lk-icon">🏠</span>
+                  <span class="lk-text">Inicio</span>
+                </a>
+                {% endwith %}
+                <hr class="sb-divider">
+                <span class="sb-group-label">Búsqueda</span>
+                <a href="{% url 'buscador_dashboard' %}" class="sb-link active">
+                  <span class="lk-icon">🔍</span>
+                  <span class="lk-text">Búsqueda Individual</span>
+                </a>
+                <a href="{% url 'busqueda_lotes' %}" class="sb-link">
+                  <span class="lk-icon">📋</span>
+                  <span class="lk-text">Búsqueda por Lotes</span>
+                </a>
+                <hr class="sb-divider">
+                <a href="{% url 'logout' %}" class="sb-link">
+                  <span class="lk-icon">🚪</span>
+                  <span class="lk-text">Cerrar Sesión</span>
+                </a>
+                {% endif %}
+                {% endblock sidebar_nav %}
+
+                {% block content %}
+                <style>
+                  /* Tabs */
+                  .tabs-nav {
+                    display: flex;
+                    gap: 0;
+                    margin-bottom: 0;
+                    background: #f3f4f6;
+                    border-radius: 12px 12px 0 0;
+                    overflow: hidden;
+                  }
+
+                  .tab-link {
+                    flex: 1;
+                    padding: 12px 16px;
+                    text-align: center;
+                    background: #f3f4f6;
+                    border: none;
+                    cursor: pointer;
+                    font-weight: 600;
+                    color: #666;
+                    font-size: 0.95rem;
+                    transition: all 0.2s;
+                    text-decoration: none;
+                    display: inline-block;
+                  }
+
+                  .tab-link:hover {
+                    background: #e5e7eb;
+                    color: #333;
+                  }
+
+                  .tab-link.active {
+                    background: linear-gradient(135deg, #185FA5 0%, #1a3a52 100%);
+                    color: #fff;
+                  }
+
+                  .tab-content {
+                    display: none;
+                  }
+
+                  .tab-content.active {
+                    display: block;
+                  }
+
+                  .search-container {
+                    background: linear-gradient(135deg, #185FA5 0%, #1a3a52 100%);
+                    border-radius: 12px;
+                    padding: 2rem;
+                    margin-bottom: 2rem;
+                    color: #fff;
+                  }
+
+                  .search-container h1 {
+                    font-size: 1.5rem;
+                    font-weight: 700;
+                    margin-bottom: 0.5rem;
+                  }
+
+                  .search-container p {
+                    font-size: 0.95rem;
+                    opacity: 0.85;
+                    margin-bottom: 1.5rem;
+                  }
+
+                  .search-box {
+                    display: flex;
+                    gap: 10px;
+                  }
+
+                  .search-box input {
+                    flex: 1;
+                    padding: 12px 16px;
+                    border: none;
+                    border-radius: 8px;
+                    font-size: 1rem;
+                    font-family: inherit;
+                    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+                  }
+
+                  .search-box input:focus {
+                    outline: 2px solid #7ba7f0;
+                  }
+
+                  .search-box button {
+                    background: #f59e0b;
+                    color: #1a1a1a;
+                    border: none;
+                    padding: 12px 24px;
+                    border-radius: 8px;
+                    fon -size: 0.95rem;
+                    font-weight: 700;
+                    cursor: pointer;
+                    transition: background 0.15s;
+                  }
+
+                  .search-box button:hover {
+                    background: #d97706;
+                  }
+
+                  .search-info {
+                    font-size: 0.85rem;
+                    opacity: 0.7;
+                    margin-top: 0.75rem;
+                  }
+
+                  /* Resultados */
+                  .results-section {
+                    margin-bottom: 2rem;
+                  }
+
+                  .section-title {
+                    font-size: 1.1rem;
+                    font-weight: 700;
+                    color: #185FA5;
+                    margin-bottom: 1rem;
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                  }
+
+                  .result-badge {
+                    background: #e8f0fe;
+                    color: #185FA5;
+                    padding: 4px 12px;
+                    border-radius: 20px;
+                    font-size: 0.8rem;
+                    font-weight: 700;
+                  }
+
+                  /* PM Cards */
+                  .pm-cards {
+                    display: grid;
+                    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+                    gap: 1.2rem;
+                    margin-bottom: 2rem;
+                  }
+
+                  .pm-card {
+                    background: #fff;
+                    border-radius: 12px;
+                    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+                    border: 1px solid #f0f0f0;
+                    overflow: hidden;
+                    transition: all 0.2s;
+                    cursor: pointer;
+                  }
+
+                  .pm-card:hover {
+                    transform: translateY(-4px);
+                    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+                    border-color: #185FA5;
+                  }
+
+                  .pm-card-header {
+                    background: linear-gradient(135deg, #e8f0fe 0%, #dbeafe 100%);
+                    padding: 1.5rem;
+                    text-align: center;
+                    border-bottom: 2px solid #f0f0f0;
+                  }
+
+                  .pm-card-header h3 {
+                    margin: 0 0 0.5rem 0;
+                    color: #185FA5;
+                    font-size: 1rem;
+                    font-weight: 700;
+                  }
+
+                  .pm-card-header p {
+                    margin: 5px 0;
+                    color: #666;
+                    font-size: 0.85rem;
+                  }
+
+                  .pm-card-body {
+                    padding: 1rem;
+                    font-size: 0.9rem;
+                  }
+
+                  .pm-card-body .info-row {
+                    display: flex;
+                    justify-content: space-between;
+                    margin-bottom: 8px;
+                    border-bottom: 1px solid #f5f5f5;
+                    padding-bottom: 8px;
+                  }
+
+                  .pm-card-body .label {
+                    font-weight: 600;
+                    color: #185FA5;
+                  }
+
+                  .pm-card-body .value {
+                    color: #666;
+                  }
+
+                  /* SIM Table */
+                  .sim-table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    background: #fff;
+                    border-radius: 8px;
+                    overflow: hidden;
+                    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+                    margin-bottom: 2rem;
+                  }
+
+                  .sim-table thead {
+                    background: #185FA5;
+                    color: #fff;
+                  }
+
+                  .sim-table thead th {
+                    padding: 12px;
+                    text-align: left;
+                    font-weight: 700;
+                    font-size: 0.95rem;
+                  }
+
+                  .sim-table tbody tr {
+                    border-bottom: 1px solid #f0f0f0;
+                  }
+
+                  .sim-table tbody tr:hover {
+                    background: #f9fafb;
+                  }
+
+                  .sim-table tbody td {
+                    padding: 12px;
+                    font-size: 0.9rem;
+                  }
+
+                  .sim-codigo {
+                    font-weight: 700;
+                    color: #185FA5;
+                  }
+
+                  /* Historial Completo */
+                  .historial-container {
+                    background: #fff;
+                    border-radius: 12px;
+                    padding: 2rem;
+                    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+                    margin-bottom: 2rem;
+                  }
+
+                  .historial-header {
+                    border-bottom: 2px solid #185FA5;
+                    padding-bottom: 1.5rem;
+                    margin-bottom: 1.5rem;
+                  }
+
+                  .historial-header h2 {
+                    margin: 0 0 0.5rem 0;
+                    color: #185FA5;
+                    font-size: 1.3rem;
+                  }
+
+                  .historial-datos {
+                    display: grid;
+                    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+                    gap: 1rem;
+                    margin-top: 1rem;
+                  }
+
+                  .dato-item {
+                    font-size: 0.9rem;
+                  }
+
+                  .dato-label {
+                    font-weight: 700;
+                    color: #185FA5;
+                  }
+
+                  .dato-valor {
+                    color: #666;
+                  }
+
+                  /* Export Buttons */
+                  .export-buttons {
+                    display: flex;
+                    gap: 12px;
+                    margin: 1.5rem 0;
+                  }
+
+                  .btn-export {
+                    padding: 10px 18px;
+                    border: none;
+                    border-radius: 8px;
+                    font-size: 0.9rem;
+                    font-weight: 600;
+                    cursor: pointer;
+                    text-decoration: none;
+                    display: inline-block;
+                    transition: all 0.2s;
+                  }
+
+                  .btn-export-pdf {
+                    background: #3b82f6;
+                    color: #fff;
+                  }
+
+                  .btn-export-pdf:hover {
+                    background: #2563eb;
+                  }
+
+                  .btn-export-excel {
+                    background: #10b981;
+                    color: #fff;
+                  }
+
+                  .btn-export-excel:hover {
+                    background: #059669;
+                  }
+
+                  /* Sumarios Panel */
+                  .sumarios-panel {
+                    background: #fff;
+                    border-radius: 8px;
+                    padding: 1.5rem;
+                    margin-bottom: 1.5rem;
+                    border-left: 4px solid #185FA5;
+                    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+                  }
+
+                  .sumarios-panel h3 {
+                    margin: 0 0 1rem 0;
+                    color: #185FA5;
+                    font-size: 1.05rem;
+                  }
+
+                  .sumario-item {
+                    background: #f9fafb;
+                    padding: 1rem;
+                    border-radius: 6px;
+                    margin-bottom: 0.75rem;
+                  }
+
+                  .sumario-codigo {
+                    font-weight: 700;
+                    color: #185FA5;
+                    font-size: 0.95rem;
+                  }
+
+                  .sumario-info {
+                    margin-top: 0.5rem;
+                    font-size: 0.85rem;
+                    color: #666;
+                  }
+
+                  /* Empty state */
+                  .empty-state {
+                    text-align: center;
+                    padding: 3rem;
+                    color: #999;
+                  }
+
+                  .empty-state p {
+                    font-size: 1rem;
+                    margin: 0.5rem 0;
+                  }
+
+                  .error-message {
+                    background: #fee2e2;
+                    border: 1px solid #fca5a5;
+                    color: #991b1b;
+                    padding: 1rem;
+                    border-radius: 8px;
+                    margin-bottom: 1.5rem;
+                  }
+
+                  .success-message {
+                    background: #d1fae5;
+                    border: 1px solid #6ee7b7;
+                    color: #065f46;
+                    padding: 1rem;
+                    border-radius: 8px;
+                    margin-bottom: 1.5rem;
+                  }
+
+                  /* Stats */
+                  .stats-grid {
+                    display: grid;
+                    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+                    gap: 1rem;
+                    margin-top: 1.5rem;
+                  }
+
+                  .stat-box {
+                    background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+                    border-radius: 8px;
+                    padding: 1rem;
+                    text-align: center;
+                    border: 1px solid #bae6fd;
+                  }
+
+                  .stat-number {
+                    font-size: 1.8rem;
+                    font-weight: 700;
+                    color: #185FA5;
+                    margin-bottom: 0.5rem;
+                  }
+
+                  .stat-label {
+                    font-size: 0.8rem;
+                    color: #666;
+                    font-weight: 600;
+                  }
+
+                  /* Documentos por Sumario - Estilos mejorados */
+                  .actuados-container {
+                    margin-bottom: 2rem;
+                  }
+
+                  .actuados-section-title {
+                    color: #185FA5;
+                    font-size: 1.1rem;
+                    margin-bottom: 1.5rem;
+                    border-bottom: 2px solid #185FA5;
+                    padding-bottom: 0.5rem;
+                    font-weight: 700;
+                  }
+
+                  .sumario-box {
+                    background: #f9fafb;
+                    border-left: 5px solid #185FA5;
+                    padding: 1.5rem;
+                    margin-bottom: 2rem;
+                    border-radius: 8px;
+                    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+                  }
+
+                  .sumario-box-header {
+                    margin-bottom: 1.5rem;
+                    padding-bottom: 1rem;
+                    border-bottom: 1px solid #e5e7eb;
+                  }
+
+                  .sumario-box-header h4 {
+                    margin: 0 0 0.5rem 0;
+                    color: #185FA5;
+                    font-size: 1.05rem;
+                    font-weight: 700;
+                  }
+
+                  .sumario-box-header-meta {
+                    display: grid;
+                    grid-template-columns: 3fr 1fr;
+                    gap: 1rem;
+                    font-size: 0.9rem;
+                    color: #666;
+                  }
+
+                  .sumario-box-header-meta strong {
+                    color: #185FA5;
+                    font-weight: 700;
+                    display: block;
+                    margin-bottom: 2px;
+                  }
+
+                  /* Documentos */
+                  .documento-item {
+                    background: #fff;
+                    border-radius: 8px;
+                    margin-bottom: 1rem;
+                    overflow: hidden;
+                    border: 1px solid #e5e7eb;
+                    transition: all 0.2s;
+                  }
+
+                  .documento-item:hover {
+                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+                  }
+
+                  .documento-header {
+                    padding: 1rem;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 1rem;
+                    border-bottom: 1px solid #f0f0f0;
+                  }
+
+                  .documento-tipo-badge {
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    font-weight: 700;
+                    font-size: 0.95rem;
+                  }
+
+                  .documento-header-info {
+                    flex: 1;
+                    display: flex;
+                    gap: 1.5rem;
+                    align-items: center;
+                  }
+
+                  .documento-numero {
+                    font-weight: 700;
+                    font-size: 1rem;
+                    color: var(--doc-color, #185FA5);
+                  }
+
+                  .documento-links {
+                    display: flex;
+                    gap: 6px;
+                  }
+
+                  .documento-links a {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 4px;
+                    background: #f0f0f0;
+                    color: inherit;
+                    text-decoration: none;
+                    font-size: 1rem;
+                    transition: all 0.2s;
+                  }
+
+                  .documento-links a:hover {
+                    background: rgba(0, 0, 0, 0.1);
+                    transform: scale(1.1);
+                  }
+
+                  .documento-body {
+                    padding: 1rem;
+                    display: grid;
+                    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+                    gap: 1rem;
+                    font-size: 0.9rem;
+                  }
+
+                  .documento-field {
+                    display: flex;
+                    flex-direction: column;
+                  }
+
+                  .documento-field-label {
+                    font-weight: 700;
+                    font-size: 0.8rem;
+                    text-transform: uppercase;
+                    letter-spacing: 0.5px;
+                    margin-bottom: 4px;
+                    opacity: 0.8;
+                  }
+
+                  .documento-field-value {
+                    color: #333;
+                    word-break: break-word;
+                    line-height: 1.4;
+                  }
+
+                  .documento-resolutiva {
+                    grid-column: 1 / -1;
+                    background: #f9fafb;
+                    padding: 0.75rem;
+                    border-left: 3px solid currentColor;
+                    border-radius: 4px;
+                  }
+
+                  .documento-resolutiva-label {
+                    font-weight: 700;
+                    font-size: 0.8rem;
+                    text-transform: uppercase;
+                    letter-spacing: 0.5px;
+                    margin-bottom: 4px;
+                    opacity: 0.8;
+                    display: block;
+                  }
+
+                  .documento-memo {
+                    grid-column: 1 / -1;
+                    background: #fef3c7;
+                    padding: 0.75rem;
+                    border-left: 3px solid #f59e0b;
+                    border-radius: 4px;
+                  }
+
+                  /* Colores específicos por tipo de documento */
+                  .res-badge {
+                    color: #001B48;
+                  }
+
+                  .rr-badge {
+                    color: #2d82b5;
+                  }
+
+                  .auto-tpe-badge {
+                    color: #018ABE;
+                  }
+
+                  .rap-badge {
+                    color: #97CADB;
+                  }
+
+                  .raee-badge {
+                    color: #06b6d4;
+                  }
+
+                  .auto-tsp-badge {
+                    color: #10b981;
+                  }
+
+                  .documento-item.res {
+                    --doc-color: #001B48;
+                  }
+
+                  .documento-item.rr {
+                    --doc-color: #2d82b5;
+                  }
+
+                  .documento-item.auto-tpe {
+                    --doc-color: #018ABE;
+                  }
+
+                  .documento-item.rap {
+                    --doc-color: #97CADB;
+                  }
+
+                  .documento-item.raee {
+                    --doc-color: #06b6d4;
+                  }
+
+                  .documento-item.auto-tsp {
+                    --doc-color: #10b981;
+                  }
+
+                  .documento-item .documento-tipo-badge {
+                    color: var(--doc-color, #185FA5);
+                  }
+
+                  .documento-item .documento-resolutiva {
+                    border-left-color: var(--doc-color, #185FA5);
+                  }
+
+                  /* Sin actuados */
+                  .sin-actuados {
+                    color: #999;
+                    font-style: italic;
+                    text-align: center;
+                    padding: 2rem;
+                    background: #f9fafb;
+                    border-radius: 8px;
+                  }
+
+                  /* ────────────────────────────────────────────────────
      ACORDEÓN PLEGABLE POR SUMARIO (resultado de búsqueda)
      Estilo compacto inspirado en el panel /buscador/sim/
      ──────────────────────────────────────────────────── */
-  .sim-accordion {
-    border: 1px solid #d1d5db;
-    border-radius: 10px;
-    overflow: hidden;
-    margin-bottom: .85rem;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, .07);
-  }
-
-  .sim-acc-header {
-    background: linear-gradient(135deg, #1e3a5f 0%, #2d5282 100%);
-    padding: .8rem 1rem;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: .75rem;
-    user-select: none;
-  }
-
-  .sim-acc-header .codigo {
-    font-weight: 800;
-    font-size: 1rem;
-    color: #fff;
-    line-height: 1.3;
-  }
-
-  .sim-acc-codigo-link {
-    color: #fde68a;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    padding: 1px 5px;
-    margin-left: -5px;
-    border-radius: 4px;
-    transition: background .15s, color .15s;
-  }
-
-  .sim-acc-codigo-link:hover {
-    background: rgba(255, 255, 255, .16);
-    color: #fff;
-  }
-
-  .sim-acc-header .sub {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    margin-top: 6px;
-  }
-
-  .sim-acc-estado {
-    font-size: 0.72rem;
-    font-weight: 700;
-    padding: 3px 9px;
-    border-radius: 6px;
-    white-space: nowrap;
-    color: #fff;
-  }
-
-  .sim-acc-estado.concluido {
-    background: #16a34a;
-  }
-
-  .sim-acc-estado.pendiente {
-    background: #ea580c;
-  }
-
-  .sim-acc-fase {
-    font-size: 0.72rem;
-    font-weight: 600;
-    padding: 2px 8px;
-    border-radius: 6px;
-    white-space: nowrap;
-  }
-
-  .sim-acc-fase.concluido {
-    background: rgba(22, 163, 74, .22);
-    border: 1px solid rgba(74, 222, 128, .65);
-    color: #dcfce7;
-  }
-
-  .sim-acc-fase.pendiente {
-    background: rgba(234, 88, 12, .22);
-    border: 1px solid rgba(251, 146, 60, .65);
-    color: #ffedd5;
-  }
-
-  .sim-acc-resumen {
-    flex-basis: 100%;
-    color: rgba(255, 255, 255, .88);
-    font-size: 0.78rem;
-    font-weight: 400;
-    line-height: 1.35;
-    margin-top: 2px;
-  }
-
-  .sim-acc-badges {
-    display: flex;
-    gap: 5px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    max-width: 240px;
-  }
-
-  .sim-acc-badge {
-    background: rgba(255, 255, 255, .18);
-    color: #fff;
-    font-size: .65rem;
-    font-weight: 700;
-    padding: 3px 9px;
-    border-radius: 20px;
-    white-space: nowrap;
-  }
-
-  .sim-acc-badge.empty {
-    background: rgba(255, 255, 255, .10);
-    color: rgba(255, 255, 255, .7);
-    font-style: italic;
-  }
-
-  .sim-acc-caret {
-    margin-left: auto;
-    color: rgba(255, 255, 255, .7);
-    transition: transform .22s;
-    font-size: 1rem;
-    flex-shrink: 0;
-  }
-
-  .sim-acc-header.open .sim-acc-caret {
-    transform: rotate(180deg);
-  }
-
-  .sim-acc-body {
-    background: #f8fafc;
-    padding: .9rem;
-    display: none;
-  }
-
-  .sim-acc-body.open {
-    display: block;
-  }
-
-  /* Tira de metadatos del sumario dentro del acordeón */
-  .sim-acc-meta {
-    display: grid;
-    grid-template-columns: 2fr 1fr 1fr;
-    gap: .75rem;
-    background: #fff;
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
-    padding: .75rem .9rem;
-    margin-bottom: .85rem;
-    font-size: .85rem;
-  }
-
-  .sim-acc-meta .k {
-    font-size: .68rem;
-    text-transform: uppercase;
-    letter-spacing: .5px;
-    color: #9ca3af;
-    display: block;
-    margin-bottom: 2px;
-  }
-
-  .sim-acc-meta .v {
-    color: #1f2937;
-    font-weight: 600;
-  }
-
-  /* Tarjeta de actuado compacta */
-  .acc-doc {
-    background: #fff;
-    border: 1px solid #e5e7eb;
-    border-radius: 7px;
-    margin-bottom: .55rem;
-    overflow: hidden;
-  }
-
-  .acc-doc-stripe {
-    display: flex;
-    align-items: stretch;
-  }
-
-  .acc-doc-bar {
-    width: 5px;
-    flex-shrink: 0;
-    background: var(--doc-color, #185FA5);
-  }
-
-  .acc-doc-main {
-    flex: 1;
-    padding: .6rem .85rem;
-  }
-
-  .acc-doc-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: .35rem;
-  }
-
-  .acc-tipo-badge {
-    display: inline-block;
-    font-size: .7rem;
-    font-weight: 800;
-    padding: 3px 10px;
-    border-radius: 4px;
-    letter-spacing: .4px;
-    color: #fff;
-    text-transform: uppercase;
-    background: var(--doc-color, #185FA5);
-    margin-right: .4rem;
-  }
-
-  .acc-doc-num {
-    font-weight: 700;
-    font-size: .92rem;
-    color: #1f2937;
-  }
-
-  .acc-doc-fecha {
-    font-size: .8rem;
-    color: #6b7280;
-  }
-
-  .acc-doc-campos {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .35rem 1.1rem;
-    margin-top: .5rem;
-  }
-
-  .acc-doc-campos .k {
-    font-size: .68rem;
-    text-transform: uppercase;
-    letter-spacing: .5px;
-    color: #9ca3af;
-    display: block;
-  }
-
-  .acc-doc-campos .v {
-    font-size: .85rem;
-    font-weight: 600;
-    color: #1f2937;
-  }
-
-  .acc-doc-links a {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 4px;
-    background: #f0f0f0;
-    text-decoration: none;
-    font-size: .9rem;
-  }
-
-  .acc-doc-links a:hover {
-    background: #e2e8f0;
-  }
-
-  .acc-chip-ok {
-    background: #dcfce7;
-    border: 1px solid #86efac;
-    color: #166534;
-    padding: 2px 7px;
-    border-radius: 4px;
-    font-size: .76rem;
-    font-weight: 600;
-  }
-
-  .acc-chip-pen {
-    background: #f3f4f6;
-    border: 1px solid #d1d5db;
-    color: #9ca3af;
-    padding: 2px 7px;
-    border-radius: 4px;
-    font-size: .76rem;
-    font-weight: 600;
-  }
-
-  .acc-resolutiva {
-    border-left: 5px solid var(--doc-color, #185FA5);
-    background: #eef2f8;
-    padding: .6rem .9rem;
-    font-size: .88rem;
-    line-height: 1.55;
-    color: #111827;
-  }
-
-  .acc-resolutiva .lbl {
-    display: block;
-    font-size: .68rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: .7px;
-    margin-bottom: 4px;
-    opacity: .75;
-    color: var(--doc-color, #185FA5);
-  }
-
-  /* Sub-panel TPE / TSP */
-  .acc-panel {
-    border: 1px solid #d1d5db;
-    border-radius: 8px;
-    overflow: hidden;
-    margin-bottom: .85rem;
-  }
-
-  /* Dos columnas (TPE izquierda · TSP derecha) cuando hay actuados TSP */
-  .acc-panels.two-col {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: .85rem;
-    align-items: start;
-  }
-
-  .acc-panels.two-col .acc-panel {
-    margin-bottom: 0;
-    height: 100%;
-  }
-
-  @media (max-width: 900px) {
-    .acc-panels.two-col {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  .acc-panel-head {
-    padding: .45rem .9rem;
-    font-size: .72rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: .7px;
-    color: #fff;
-  }
-
-  .acc-panel-body {
-    padding: .65rem .75rem;
-    background: #f8fafc;
-  }
-
-  .acc-sep {
-    font-size: .66rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: .7px;
-    color: #6b7280;
-    border-bottom: 1px solid #e5e7eb;
-    padding-bottom: 3px;
-    margin: .65rem 0 .45rem;
-  }
-
-  .acc-panel-body .acc-sep:first-child {
-    margin-top: 0;
-  }
-
-  /* Colores por tipo (reaprovecha la paleta del dashboard) */
-  .acc-doc.res {
-    --doc-color: #001B48;
-  }
-
-  .acc-doc.rr {
-    --doc-color: #2d82b5;
-  }
-
-  .acc-doc.auto-tpe {
-    --doc-color: #018ABE;
-  }
-
-  .acc-doc.rap {
-    --doc-color: #3e3c3b;
-  }
-
-  .acc-doc.raee {
-    --doc-color: #06b6d4;
-  }
-
-  .acc-doc.auto-tsp {
-    --doc-color: #10b981;
-  }
-
-  .acc-doc.memo {
-    --doc-color: #0d7c66;
-    background: #f0fdfa;
-    border-color: #a7f3d0;
-    margin-left: 1.1rem;
-  }
-</style>
-
-<!-- TABS DE BÚSQUEDA -->
-<div class="tabs-nav">
-  <a href="{% url 'buscador_dashboard' %}" class="tab-link active">
-    🔍 Búsqueda Individual
-  </a>
-  <a href="{% url 'busqueda_lotes' %}" class="tab-link">
-    📋 Búsqueda por Lotes
-  </a>
-</div>
-
-<div class="tab-content active" id="individual-tab">
-  <div class="search-container">
-    <h1>Buscar Personas y Sumarios</h1>
-    <p>Busca por código SIM, apellido paterno, apellido materno, nombres o año de promoción</p>
-
-    <form method="GET" action="" class="search-box" style="flex-wrap: wrap;">
-      <input type="text" name="codigo_sim" value="{{ codigo_sim }}" placeholder="Cód SIM (Ej: DJE-1/24)"
-        style="min-width: 180px;" autofocus>
-      <input type="text" name="paterno" value="{{ paterno }}" placeholder="Apellido Paterno" style="min-width: 160px;">
-      <input type="text" name="materno" value="{{ materno }}" placeholder="Apellido Materno" style="min-width: 160px;">
-      <input type="text" name="nombre" value="{{ nombre }}" placeholder="Nombres" style="min-width: 160px;">
-      <button type="submit">Buscar</button>
-      {% if tiene_busqueda or pm_id or promocion %}
-      <a href="{% url 'buscador_dashboard' %}"
-        style="background: #6366f1; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 700; cursor: pointer; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 0.95rem; transition: background 0.15s;">
-        🔄 Nueva Búsqueda
-      </a>
-      {% endif %}
-    </form>
-
-    <form method="GET" action="" class="search-box mt-2" style="max-width: 360px;">
-      <input type="number" name="promocion" value="{{ promocion }}" placeholder="Año de egreso: Ej: 2000" min="1950"
-        max="2100" style="border-radius: 6px 0 0 6px;">
-      <button type="submit" style="background:#6366f1;">Buscar Promoción</button>
-    </form>
-
-    <div class="search-info">
-      Búsqueda individual: Código SIM, Apellido Paterno, Apellido Materno o Nombres (puedes combinar apellidos y
-      nombres) &nbsp;|&nbsp;
-      Búsqueda por promoción: todos los militares de un año de egreso
-    </div>
-  </div>
-</div>
-
-<!-- HISTORIAL COMPLETO (si hay UN solo resultado de persona) -->
-{% if personal_seleccionado and historial %}
-<div class="historial-container">
-  <div class="historial-header">
-    <div style="display: flex; gap: 1.5rem; align-items: flex-start;">
-      <!-- Foto del militar -->
-      <div style="flex-shrink: 0;">
-        {% if personal_seleccionado.foto %}
-        <img src="{{ personal_seleccionado.foto.url }}" alt="Foto"
-          style="width: 88px; height: 88px; border-radius: 50%; object-fit: cover; border: 3px solid #185FA5; box-shadow: 0 2px 8px rgba(0,0,0,0.15);">
-        {% else %}
-        <div
-          style="width: 88px; height: 88px; border-radius: 50%; background: linear-gradient(135deg, #1e3c72, #2a5298); display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: 700; color: #fff; border: 3px solid #185FA5;">
-          {{ personal_seleccionado.nombre|first }}{{ personal_seleccionado.paterno|first }}
-        </div>
-        {% endif %}
-      </div>
-      <!-- Datos principales -->
-      <div style="flex: 1;">
-        <h2 style="margin: 0 0 0.25rem 0;">{{ personal_seleccionado.nombre }} {{ personal_seleccionado.paterno }} {% if personal_seleccionado.materno %}{{ personal_seleccionado.materno }}{% endif %}</h2>
-        <div style="font-size: 0.9rem; color: #185FA5; font-weight: 600; margin-bottom: 0.75rem;">
-          {{ personal_seleccionado.get_grado_display|default:"" }}{% if personal_seleccionado.arma %} — {{ personal_seleccionado.get_arma_display }}{% endif %}{% if personal_seleccionado.especialidad %} — {{ personal_seleccionado.especialidad }}{% endif %}
-        </div>
-        <div class="historial-datos">
-          <div class="dato-item">
-            <span class="dato-label">CI:</span>
-            <span class="dato-valor">{{ personal_seleccionado.ci|default:"—" }}</span>
-          </div>
-          <div class="dato-item">
-            <span class="dato-label">Escalafón:</span>
-            <span class="dato-valor">{{ personal_seleccionado.get_escalafon_display|default:"N/A" }}</span>
-          </div>
-          <div class="dato-item">
-            <span class="dato-label">Estado:</span>
-            <span class="dato-valor">{{ personal_seleccionado.get_estado_display }}</span>
-          </div>
-          {% if personal_seleccionado.anio_promocion %}
-          <div class="dato-item">
-            <span class="dato-label">Año de Egreso:</span>
-            <span class="dato-valor">{{ personal_seleccionado.anio_promocion }}
-              {% if personal_seleccionado.años_servicio %}
-              <small class="text-muted">({{ personal_seleccionado.años_servicio }} años de servicio)</small>
-              {% endif %}
-            </span>
-          </div>
-          {% endif %}
-          {% if personal_seleccionado.grado_esperado %}
-          <div class="dato-item">
-            <span class="dato-label">Grado esperado:</span>
-            <span class="dato-valor">
-              {{ personal_seleccionado.grado_esperado }}
-              {% if personal_seleccionado.no_ascendio %}
-              <span class="badge bg-warning text-dark ms-1">No ascendió</span>
-              {% elif personal_seleccionado.grado != personal_seleccionado.grado_esperado %}
-              <span class="badge bg-secondary ms-1">Pendiente verificar</span>
-              {% endif %}
-            </span>
-          </div>
-          {% elif personal_seleccionado.no_ascendio %}
-          <div class="dato-item">
-            <span class="dato-label">Ascenso:</span>
-            <span class="dato-valor"><span class="badge bg-warning text-dark">No ascendió al grado
-                correspondiente</span></span>
-          </div>
-          {% endif %}
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- EXPORT BUTTONS -->
-  <div class="export-buttons">
-    <a href="{% url 'export_pdfs_zip' personal_seleccionado.id %}" class="btn-export btn-export-pdf"
-      style="background: #3b82f6; color: white; padding: 12px 20px; border-radius: 6px; text-decoration: none; font-weight: 600;">
-      Descargar Reporte PDF
-    </a>
-    <a href="{% url 'export_excel' personal_seleccionado.id %}" class="btn-export btn-export-excel"
-      style="background: #10b981; color: white; padding: 12px 20px; border-radius: 6px; text-decoration: none; font-weight: 600;">
-      Descargar Excel
-    </a>
-    {% if request.user.perfilusuario.rol in 'AYUDANTE,ADMIN1_AGENDADOR' %}
-    <a href="{% url 'ayudante_editar_pm' personal_seleccionado.id %}?next={{ request.path }}{% if request.GET.q %}%3Fq%3D{{ request.GET.q }}{% endif %}"
-      style="background: #f59e0b; color: white; padding: 12px 20px; border-radius: 6px; text-decoration: none; font-weight: 600;">
-      Editar Datos / Marcar No Ascendio
-    </a>
-    {% endif %}
-  </div>
-
-  <!-- STATS -->
-  {% if estado %}
-  <div class="stats-grid">
-    <div class="stat-box">
-      <div class="stat-number">{{ estado.total_sumarios }}</div>
-      <div class="stat-label">Sumarios</div>
-    </div>
-    <div class="stat-box">
-      <div class="stat-number">{{ estado.total_resoluciones }}</div>
-      <div class="stat-label">Resoluciones</div>
-    </div>
-    <div class="stat-box">
-      <div class="stat-number">{{ estado.total_autos_tpe }}</div>
-      <div class="stat-label">Autos TPE</div>
-    </div>
-  </div>
-  {% endif %}
-
-  <!-- ACTUADOS POR SUMARIO (acordeones plegables, estilo panel SIM) -->
-  {% if sumarios_con_docs %}
-  <div class="actuados-container">
-    <h3 class="actuados-section-title">📋 Actuados por Sumario y/o Solicitud</h3>
-
-    {% for grupo in sumarios_con_docs %}
-    {% with sim=grupo.sim %}
-    <div class="sim-accordion">
-
-      <!-- Cabecera plegable -->
-      <div class="sim-acc-header" onclick="toggleSumAcc(this)">
-        <div style="flex:1;min-width:0;">
-          <div class="codigo"><a href="{% url 'detalles_sim' sim.id %}" class="sim-acc-codigo-link"
-              onclick="event.stopPropagation();" title="Ver detalles del sumario {{ sim.codigo }}">{{ sim.codigo }}</a> — {{ sim.get_tipo_display }}{% if sim.version > 1 %} <span
-              class="sim-acc-badge" style="background:#f59e0b;color:#1a1a1a;">v{{ sim.version }} REAPERTURA</span>{% endif %}</div>
-          <div class="sub">
-            {% if "CONCLUIDO" in sim.estado or sim.estado == "PROCESO_EJECUTADO" %}
-            <span class="sim-acc-estado concluido">{{ sim.get_estado_display }}</span>
-            {% if sim.fase %}<span class="sim-acc-fase concluido">{{ sim.get_fase_display }}</span>{% endif %}
-            {% else %}
-            <span class="sim-acc-estado pendiente">{{ sim.get_estado_display }}</span>
-            {% if sim.fase %}<span class="sim-acc-fase pendiente">{{ sim.get_fase_display }}</span>{% endif %}
-            {% endif %}
-            {% if sim.resumen %}<div class="sim-acc-resumen" title="{{ sim.resumen }}">{{ sim.resumen|truncatewords:25 }}</div>{% endif %}
-          </div>
-        </div>
-        <div class="sim-acc-badges">
-          {% if grupo.resoluciones %}<span class="sim-acc-badge">{{ grupo.resoluciones|length }} Resolución</span>{% endif %}
-          {% if grupo.rrs %}<span class="sim-acc-badge">{{ grupo.rrs|length }} Reconsideración</span>{% endif %}
-          {% if grupo.autos_tpe %}<span class="sim-acc-badge">{{ grupo.autos_tpe|length }} Auto TPE</span>{% endif %}
-          {% if grupo.has_tsp %}<span class="sim-acc-badge">Apelación TSP</span>{% endif %}
-          {% if not grupo.resoluciones and not grupo.rrs and not grupo.autos_tpe and not grupo.has_tsp %}<span
-            class="sim-acc-badge empty">Sin actuados</span>{% endif %}
-        </div>
-        <span class="sim-acc-caret">▾</span>
-      </div>
-
-      <!-- Cuerpo plegable -->
-      <div class="sim-acc-body">
-
-        <!-- Metadatos del sumario -->
-        <div class="sim-acc-meta">
-          <div><span class="k">Objeto</span><span class="v">{{ sim.objeto|default:"—" }}</span></div>
-          <div><span class="k">Fecha Ingreso</span><span class="v">{{ sim.fecha_ingreso|date:"d/m/Y"|default:"N/A" }}</span></div>
-          <div><span class="k">Fase</span><span class="v">{% include "tpe_app/buscador/_fase_badge.html" %}</span></div>
-          {% if sim.resumen %}<div style="grid-column:1/-1;"><span class="k">Resumen</span><span class="v"
-              style="font-weight:500;">{{ sim.resumen|truncatewords:30 }}</span></div>{% endif %}
-        </div>
-
-        {% if not grupo.resoluciones and not grupo.rrs and not grupo.autos_tpe and not grupo.has_tsp %}
-        <div class="sin-actuados" style="margin:0;">Sin actuados registrados para este sumario.</div>
-        {% else %}
-
-        <!-- ── Paneles TPE (izq) · TSP (der) ── -->
-        <div class="acc-panels{% if grupo.has_tsp %} two-col{% endif %}">
-
-          <!-- ── Panel TPE ── -->
-          <div class="acc-panel">
-            <div class="acc-panel-head" style="background:linear-gradient(135deg,#1e3a5f,#2d5282);">🏛️ Actuados TPE
-            </div>
-            <div class="acc-panel-body">
-
-              {% if not grupo.resoluciones and not grupo.rrs and not grupo.autos_tpe %}
-              <p style="margin:0;color:#9ca3af;font-style:italic;font-size:.82rem;">Sin actuados TPE registrados.</p>
-              {% endif %}
-
-              {# — Resoluciones — #}
-              {% if grupo.resoluciones %}
-              <div class="acc-sep">Resoluciones</div>
-              {% for res in grupo.resoluciones %}
-              <div class="acc-doc res">
-                <div class="acc-doc-stripe">
-                  <div class="acc-doc-bar"></div>
-                  <div class="acc-doc-main">
-                    <div class="acc-doc-top">
-                      <div><span class="acc-tipo-badge">Resolución</span><span class="acc-doc-num">Nº {{ res.numero|default:"S/N" }}</span></div>
-                      <span class="acc-doc-fecha">📅 {{ res.fecha|date:"d/m/Y"|default:"—" }}</span>
+                  .sim-accordion {
+                    border: 1px solid #d1d5db;
+                    border-radius: 10px;
+                    overflow: hidden;
+                    margin-bottom: .85rem;
+                    box-shadow: 0 1px 4px rgba(0, 0, 0, .07);
+                  }
+
+                  .sim-acc-header {
+                    background: linear-gradient(135deg, #1e3a5f 0%, #2d5282 100%);
+                    padding: .8rem 1rem;
+                    cursor: pointer;
+                    display: flex;
+                    align-items: center;
+                    gap: .75rem;
+                    user-select: none;
+                  }
+
+                  .sim-acc-header .codigo {
+                    font-weight: 800;
+                    font-size: 1rem;
+                    color: #fff;
+                    line-height: 1.3;
+                  }
+
+                  .sim-acc-codigo-link {
+                    color: #fde68a;
+                    text-decoration: underline;
+                    text-underline-offset: 3px;
+                    padding: 1px 5px;
+                    margin-left: -5px;
+                    border-radius: 4px;
+                    transition: background .15s, color .15s;
+                  }
+
+                  .sim-acc-codigo-link:hover {
+                    background: rgba(255, 255, 255, .16);
+                    color: #fff;
+                  }
+
+                  .sim-acc-header .sub {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    gap: 6px;
+                    margin-top: 6px;
+                  }
+
+                  .sim-acc-estado {
+                    font-size: 0.72rem;
+                    font-weight: 700;
+                    padding: 3px 9px;
+                    border-radius: 6px;
+                    white-space: nowrap;
+                    color: #fff;
+                  }
+
+                  .sim-acc-estado.concluido {
+                    background: #16a34a;
+                  }
+
+                  .sim-acc-estado.pendiente {
+                    background: #ea580c;
+                  }
+
+                  .sim-acc-fase {
+                    font-size: 0.72rem;
+                    font-weight: 600;
+                    padding: 2px 8px;
+                    border-radius: 6px;
+                    white-space: nowrap;
+                  }
+
+                  .sim-acc-fase.concluido {
+                    background: rgba(22, 163, 74, .22);
+                    border: 1px solid rgba(74, 222, 128, .65);
+                    color: #dcfce7;
+                  }
+
+                  .sim-acc-fase.pendiente {
+                    background: rgba(234, 88, 12, .22);
+                    border: 1px solid rgba(251, 146, 60, .65);
+                    color: #ffedd5;
+                  }
+
+                  .sim-acc-resumen {
+                    flex-basis: 100%;
+                    color: rgba(255, 255, 255, .88);
+                    font-size: 0.78rem;
+                    font-weight: 400;
+                    line-height: 1.35;
+                    margin-top: 2px;
+                  }
+
+                  .sim-acc-badges {
+                    display: flex;
+                    gap: 5px;
+                    flex-wrap: wrap;
+                    justify-content: flex-end;
+                    max-width: 240px;
+                  }
+
+                  .sim-acc-badge {
+                    background: rgba(255, 255, 255, .18);
+                    color: #fff;
+                    font-size: .65rem;
+                    font-weight: 700;
+                    padding: 3px 9px;
+                    border-radius: 20px;
+                    white-space: nowrap;
+                  }
+
+                  .sim-acc-badge.empty {
+                    background: rgba(255, 255, 255, .10);
+                    color: rgba(255, 255, 255, .7);
+                    font-style: italic;
+                  }
+
+                  .sim-acc-caret {
+                    margin-left: auto;
+                    color: rgba(255, 255, 255, .7);
+                    transition: transform .22s;
+                    font-size: 1rem;
+                    flex-shrink: 0;
+                  }
+
+                  .sim-acc-header.open .sim-acc-caret {
+                    transform: rotate(180deg);
+                  }
+
+                  .sim-acc-body {
+                    background: #f8fafc;
+                    padding: .9rem;
+                    display: none;
+                  }
+
+                  .sim-acc-body.open {
+                    display: block;
+                  }
+
+                  /* Tira de metadatos del sumario dentro del acordeón */
+                  .sim-acc-meta {
+                    display: grid;
+                    grid-template-columns: 2fr 1fr 1fr;
+                    gap: .75rem;
+                    background: #fff;
+                    border: 1px solid #e5e7eb;
+                    border-radius: 8px;
+                    padding: .75rem .9rem;
+                    margin-bottom: .85rem;
+                    font-size: .85rem;
+                  }
+
+                  .sim-acc-meta .k {
+                    font-size: .68rem;
+                    text-transform: uppercase;
+                    letter-spacing: .5px;
+                    color: #9ca3af;
+                    display: block;
+                    margin-bottom: 2px;
+                  }
+
+                  .sim-acc-meta .v {
+                    color: #1f2937;
+                    font-weight: 600;
+                  }
+
+                  /* Tarjeta de actuado compacta */
+                  .acc-doc {
+                    background: #fff;
+                    border: 1px solid #e5e7eb;
+                    border-radius: 7px;
+                    margin-bottom: .55rem;
+                    overflow: hidden;
+                  }
+
+                  .acc-doc-stripe {
+                    display: flex;
+                    align-items: stretch;
+                  }
+
+                  .acc-doc-bar {
+                    width: 5px;
+                    flex-shrink: 0;
+                    background: var(--doc-color, #185FA5);
+                  }
+
+                  .acc-doc-main {
+                    flex: 1;
+                    padding: .6rem .85rem;
+                  }
+
+                  .acc-doc-top {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    flex-wrap: wrap;
+                    gap: .35rem;
+                  }
+
+                  .acc-tipo-badge {
+                    display: inline-block;
+                    font-size: .7rem;
+                    font-weight: 800;
+                    padding: 3px 10px;
+                    border-radius: 4px;
+                    letter-spacing: .4px;
+                    color: #fff;
+                    text-transform: uppercase;
+                    background: var(--doc-color, #185FA5);
+                    margin-right: .4rem;
+                  }
+
+                  .acc-doc-num {
+                    font-weight: 700;
+                    font-size: .92rem;
+                    color: #1f2937;
+                  }
+
+                  .acc-doc-fecha {
+                    font-size: .8rem;
+                    color: #6b7280;
+                  }
+
+                  .acc-doc-campos {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: .35rem 1.1rem;
+                    margin-top: .5rem;
+                  }
+
+                  .acc-doc-campos .k {
+                    font-size: .68rem;
+                    text-transform: uppercase;
+                    letter-spacing: .5px;
+                    color: #9ca3af;
+                    display: block;
+                  }
+
+                  .acc-doc-campos .v {
+                    font-size: .85rem;
+                    font-weight: 600;
+                    color: #1f2937;
+                  }
+
+                  .acc-doc-links a {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    width: 26px;
+                    height: 26px;
+                    border-radius: 4px;
+                    background: #f0f0f0;
+                    text-decoration: none;
+                    font-size: .9rem;
+                  }
+
+                  .acc-doc-links a:hover {
+                    background: #e2e8f0;
+                  }
+
+                  .acc-chip-ok {
+                    background: #dcfce7;
+                    border: 1px solid #86efac;
+                    color: #166534;
+                    padding: 2px 7px;
+                    border-radius: 4px;
+                    font-size: .76rem;
+                    font-weight: 600;
+                  }
+
+                  .acc-chip-pen {
+                    background: #f3f4f6;
+                    border: 1px solid #d1d5db;
+                    color: #9ca3af;
+                    padding: 2px 7px;
+                    border-radius: 4px;
+                    font-size: .76rem;
+                    font-weight: 600;
+                  }
+
+                  .acc-resolutiva {
+                    border-left: 5px solid var(--doc-color, #185FA5);
+                    background: #eef2f8;
+                    padding: .6rem .9rem;
+                    font-size: .88rem;
+                    line-height: 1.55;
+                    color: #111827;
+                  }
+
+                  .acc-resolutiva .lbl {
+                    display: block;
+                    font-size: .68rem;
+                    font-weight: 800;
+                    text-transform: uppercase;
+                    letter-spacing: .7px;
+                    margin-bottom: 4px;
+                    opacity: .75;
+                    color: var(--doc-color, #185FA5);
+                  }
+
+                  /* Sub-panel TPE / TSP */
+                  .acc-panel {
+                    border: 1px solid #d1d5db;
+                    border-radius: 8px;
+                    overflow: hidden;
+                    margin-bottom: .85rem;
+                  }
+
+                  /* Dos columnas (TPE izquierda · TSP derecha) cuando hay actuados TSP */
+                  .acc-panels.two-col {
+                    display: grid;
+                    grid-template-columns: 1fr 1fr;
+                    gap: .85rem;
+                    align-items: start;
+                  }
+
+                  .acc-panels.two-col .acc-panel {
+                    margin-bottom: 0;
+                    height: 100%;
+                  }
+
+                  @media (max-width: 900px) {
+                    .acc-panels.two-col {
+                      grid-template-columns: 1fr;
+                    }
+                  }
+
+                  .acc-panel-head {
+                    padding: .45rem .9rem;
+                    font-size: .72rem;
+                    font-weight: 800;
+                    text-transform: uppercase;
+                    letter-spacing: .7px;
+                    color: #fff;
+                  }
+
+                  .acc-panel-body {
+                    padding: .65rem .75rem;
+                    background: #f8fafc;
+                  }
+
+                  .acc-sep {
+                    font-size: .66rem;
+                    font-weight: 800;
+                    text-transform: uppercase;
+                    letter-spacing: .7px;
+                    color: #6b7280;
+                    border-bottom: 1px solid #e5e7eb;
+                    padding-bottom: 3px;
+                    margin: .65rem 0 .45rem;
+                  }
+
+                  .acc-panel-body .acc-sep:first-child {
+                    margin-top: 0;
+                  }
+
+                  /* Colores por tipo (reaprovecha la paleta del dashboard) */
+                  .acc-doc.res {
+                    --doc-color: #001B48;
+                  }
+
+                  .acc-doc.rr {
+                    --doc-color: #2d82b5;
+                  }
+
+                  .acc-doc.auto-tpe {
+                    --doc-color: #018ABE;
+                  }
+
+                  .acc-doc.rap {
+                    --doc-color: #3e3c3b;
+                  }
+
+                  .acc-doc.raee {
+                    --doc-color: #06b6d4;
+                  }
+
+                  .acc-doc.auto-tsp {
+                    --doc-color: #10b981;
+                  }
+
+                  .acc-doc.memo {
+                    --doc-color: #0d7c66;
+                    background: #f0fdfa;
+                    border-color: #a7f3d0;
+                    margin-left: 1.1rem;
+                  }
+                </style>
+
+                <!-- TABS DE BÚSQUEDA -->
+                <div class="tabs-nav">
+                  <a href="{% url 'buscador_dashboard' %}" class="tab-link active">
+                    🔍 Búsqueda Individual
+                  </a>
+                  <a href="{% url 'busqueda_lotes' %}" class="tab-link">
+                    📋 Búsqueda por Lotes
+                  </a>
+                </div>
+
+                <div class="tab-content active" id="individual-tab">
+                  <div class="search-container">
+                    <h1>Buscar Personas y Sumarios</h1>
+                    <p>Busca por código SIM, apellido paterno, apellido materno, nombres o año de promoción</p>
+
+                    <form method="GET" action="" class="search-box" style="flex-wrap: wrap;">
+                      <input type="text" name="codigo_sim" value="{{ codigo_sim }}" placeholder="Cód SIM (Ej: DJE-1/24)"
+                        style="min-width: 180px;" autofocus>
+                      <input type="text" name="paterno" value="{{ paterno }}" placeholder="Apellido Paterno"
+                        style="min-width: 160px;">
+                      <input type="text" name="materno" value="{{ materno }}" placeholder="Apellido Materno"
+                        style="min-width: 160px;">
+                      <input type="text" name="nombre" value="{{ nombre }}" placeholder="Nombres"
+                        style="min-width: 160px;">
+                      <button type="submit">Buscar</button>
+                      {% if tiene_busqueda or pm_id or promocion %}
+                      <a href="{% url 'buscador_dashboard' %}"
+                        style="background: #6366f1; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 700; cursor: pointer; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 0.95rem; transition: background 0.15s;">
+                        🔄 Nueva Búsqueda
+                      </a>
+                      {% endif %}
+                    </form>
+
+                    <form method="GET" action="" class="search-box mt-2" style="max-width: 360px;">
+                      <input type="number" name="promocion" value="{{ promocion }}"
+                        placeholder="Año de egreso: Ej: 2000" min="1950" max="2100" style="border-radius: 6px 0 0 6px;">
+                      <button type="submit" style="background:#6366f1;">Buscar Promoción</button>
+                    </form>
+
+                    <div class="search-info">
+                      Búsqueda individual: Código SIM, Apellido Paterno, Apellido Materno o Nombres (puedes combinar
+                      apellidos y
+                      nombres) &nbsp;|&nbsp;
+                      Búsqueda por promoción: todos los militares de un año de egreso
                     </div>
-                    <div class="acc-doc-campos">
-                      <div><span class="k">Tipo</span><span class="v">{{ res.get_tipo_display|default:"—" }}</span>
+                  </div>
+                </div>
+
+                <!-- HISTORIAL COMPLETO (si hay UN solo resultado de persona) -->
+                {% if personal_seleccionado and historial %}
+                <div class="historial-container">
+                  <div class="historial-header">
+                    <div style="display: flex; gap: 1.5rem; align-items: flex-start;">
+                      <!-- Foto del militar -->
+                      <div style="flex-shrink: 0;">
+                        {% if personal_seleccionado.foto %}
+                        <img src="{{ personal_seleccionado.foto.url }}" alt="Foto"
+                          style="width: 88px; height: 88px; border-radius: 50%; object-fit: cover; border: 3px solid #185FA5; box-shadow: 0 2px 8px rgba(0,0,0,0.15);">
+                        {% else %}
+                        <div
+                          style="width: 88px; height: 88px; border-radius: 50%; background: linear-gradient(135deg, #1e3c72, #2a5298); display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: 700; color: #fff; border: 3px solid #185FA5;">
+                          {{ personal_seleccionado.nombre|first }}{{ personal_seleccionado.paterno|first }}
+                        </div>
+                        {% endif %}
                       </div>
-                      <div><span class="k">Notificación</span><span class="v">{% if res.notificacion %}<span
-                            class="acc-chip-ok">{{ res.notificacion.get_tipo_display }} — {{ res.notificacion.fecha|date:"d/m/Y" }}</span>{% else %}<span
-                            class="acc-chip-pen">Pendiente</span>{% endif %}</span></div>
-                      {% with docs=res.documentos.all %}{% if docs %}<div class="acc-doc-links"><span
-                          class="k">Archivo</span><a href="{{ docs.0.archivo.url }}" target="_blank"
-                          title="Ver PDF">📥</a></div>{% endif %}{% endwith %}
+                      <!-- Datos principales -->
+                      <div style="flex: 1;">
+                        <h2 style="margin: 0 0 0.25rem 0;">{{ personal_seleccionado.nombre }} {{ personal_seleccionado.paterno }} {% if personal_seleccionado.materno %}{{ personal_seleccionado.materno }}{% endif %}</h2>
+                        <div style="font-size: 0.9rem; color: #185FA5; font-weight: 600; margin-bottom: 0.75rem;">
+                          {{ personal_seleccionado.get_grado_display|default:"" }}{% if personal_seleccionado.arma %} —
+                          {{ personal_seleccionado.get_arma_display }}{% endif %}{% if personal_seleccionado.especialidad %} — {{ personal_seleccionado.especialidad }}{% endif %}
+                        </div>
+                        <div class="historial-datos">
+                          <div class="dato-item">
+                            <span class="dato-label">CI:</span>
+                            <span class="dato-valor">{{ personal_seleccionado.ci|default:"—" }}</span>
+                          </div>
+                          <div class="dato-item">
+                            <span class="dato-label">Escalafón:</span>
+                            <span class="dato-valor">{{ personal_seleccionado.get_escalafon_display|default:"N/A" }}</span>
+                          </div>
+                          <div class="dato-item">
+                            <span class="dato-label">Estado:</span>
+                            <span class="dato-valor">{{ personal_seleccionado.get_estado_display }}</span>
+                          </div>
+                          {% if personal_seleccionado.anio_promocion %}
+                          <div class="dato-item">
+                            <span class="dato-label">Año de Egreso:</span>
+                            <span class="dato-valor">{{ personal_seleccionado.anio_promocion }}
+                              {% if personal_seleccionado.años_servicio %}
+                              <small class="text-muted">({{ personal_seleccionado.años_servicio }} años de
+                                servicio)</small>
+                              {% endif %}
+                            </span>
+                          </div>
+                          {% endif %}
+                          {% if personal_seleccionado.grado_esperado %}
+                          <div class="dato-item">
+                            <span class="dato-label">Grado esperado:</span>
+                            <span class="dato-valor">
+                              {{ personal_seleccionado.grado_esperado }}
+                              {% if personal_seleccionado.no_ascendio %}
+                              <span class="badge bg-warning text-dark ms-1">No ascendió</span>
+                              {% elif personal_seleccionado.grado != personal_seleccionado.grado_esperado %}
+                              <span class="badge bg-secondary ms-1">Pendiente verificar</span>
+                              {% endif %}
+                            </span>
+                          </div>
+                          {% elif personal_seleccionado.no_ascendio %}
+                          <div class="dato-item">
+                            <span class="dato-label">Ascenso:</span>
+                            <span class="dato-valor"><span class="badge bg-warning text-dark">No ascendió al grado
+                                correspondiente</span></span>
+                          </div>
+                          {% endif %}
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </div>
-                {% if res.texto %}<div class="acc-resolutiva"><span class="lbl">Resolutiva</span>{{ res.texto }}</div>{% endif %}
-              </div>
-              {% for memo in res.memorandums.all %}
-              <div class="acc-doc memo">
-                <div class="acc-doc-stripe">
-                  <div class="acc-doc-bar"></div>
-                  <div class="acc-doc-main">
-                    <div class="acc-doc-top">
-                      <div><span class="acc-tipo-badge" style="background:var(--doc-color);">Memorándum</span><span
-                          class="acc-doc-num">Nº {{ memo.numero }}</span></div><span class="acc-doc-fecha">📅 {{ memo.fecha|date:"d/m/Y"|default:"—" }}</span>
-                    </div>
-                    <div class="acc-doc-campos">
-                      <div><span class="k">Entrega</span><span class="v">{% if memo.fecha_entrega %}<span
-                            class="acc-chip-ok">{{ memo.fecha_entrega|date:"d/m/Y" }}</span>{% else %}<span
-                            class="acc-chip-pen">Sin entrega</span>{% endif %}</span></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              {% endfor %}
-              {% endfor %}
-              {% endif %}
 
-              {# — Recursos de Reconsideración — #}
-              {% if grupo.rrs %}
-              <div class="acc-sep">Recursos de Reconsideración</div>
-              {% for rr in grupo.rrs %}
-              <div class="acc-doc rr">
-                <div class="acc-doc-stripe">
-                  <div class="acc-doc-bar"></div>
-                  <div class="acc-doc-main">
-                    <div class="acc-doc-top">
-                      <div><span class="acc-tipo-badge">Reconsideración</span><span class="acc-doc-num">Nº {{ rr.numero|default:"S/N" }}</span></div>
-                      <span class="acc-doc-fecha">📅 {{ rr.fecha|date:"d/m/Y"|default:"—" }}</span>
-                    </div>
-                    <div class="acc-doc-campos">
-                      <div><span class="k">Tipo</span><span class="v">{{ rr.get_tipo_display|default:"—" }}</span></div>
-                      <div><span class="k">Notificación</span><span class="v">{% if rr.notificacion %}<span
-                            class="acc-chip-ok">{{ rr.notificacion.get_tipo_display }} — {{ rr.notificacion.fecha|date:"d/m/Y" }}</span>{% else %}<span
-                            class="acc-chip-pen">Pendiente</span>{% endif %}</span></div>
-                      {% with docs=rr.documentos.all %}{% if docs %}<div class="acc-doc-links"><span
-                          class="k">Archivo</span><a href="{{ docs.0.archivo.url }}" target="_blank"
-                          title="Ver PDF">📥</a></div>{% endif %}{% endwith %}
-                    </div>
+                  <!-- EXPORT BUTTONS -->
+                  <div class="export-buttons">
+                    <a href="{% url 'export_pdfs_zip' personal_seleccionado.id %}" class="btn-export btn-export-pdf"
+                      style="background: #3b82f6; color: white; padding: 12px 20px; border-radius: 6px; text-decoration: none; font-weight: 600;">
+                      Descargar Reporte PDF
+                    </a>
+                    <a href="{% url 'export_excel' personal_seleccionado.id %}" class="btn-export btn-export-excel"
+                      style="background: #10b981; color: white; padding: 12px 20px; border-radius: 6px; text-decoration: none; font-weight: 600;">
+                      Descargar Excel
+                    </a>
+                    {% if request.user.perfilusuario.rol in 'AYUDANTE,ADMIN1_AGENDADOR' %}
+                    <a href="{% url 'ayudante_editar_pm' personal_seleccionado.id %}?next={{ request.path }}{% if request.GET.q %}%3Fq%3D{{ request.GET.q }}{% endif %}"
+                      style="background: #f59e0b; color: white; padding: 12px 20px; border-radius: 6px; text-decoration: none; font-weight: 600;">
+                      Editar Datos / Marcar No Ascendio
+                    </a>
+                    {% endif %}
                   </div>
-                </div>
-                {% if rr.texto %}<div class="acc-resolutiva"><span class="lbl">Resolutiva</span>{{ rr.texto }}</div>{% endif %}
-              </div>
-              {% for memo in rr.memorandums.all %}
-              <div class="acc-doc memo">
-                <div class="acc-doc-stripe">
-                  <div class="acc-doc-bar"></div>
-                  <div class="acc-doc-main">
-                    <div class="acc-doc-top">
-                      <div><span class="acc-tipo-badge" style="background:var(--doc-color);">Memorándum</span><span
-                          class="acc-doc-num">Nº {{ memo.numero }}</span></div><span class="acc-doc-fecha">📅 {{ memo.fecha|date:"d/m/Y"|default:"—" }}</span>
-                    </div>
-                    <div class="acc-doc-campos">
-                      <div><span class="k">Entrega</span><span class="v">{% if memo.fecha_entrega %}<span
-                            class="acc-chip-ok">{{ memo.fecha_entrega|date:"d/m/Y" }}</span>{% else %}<span
-                            class="acc-chip-pen">Sin entrega</span>{% endif %}</span></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              {% endfor %}
-              {% endfor %}
-              {% endif %}
 
-              {# — Autos TPE — #}
-              {% if grupo.autos_tpe %}
-              <div class="acc-sep">Autos TPE</div>
-              {% for auto in grupo.autos_tpe %}
-              <div class="acc-doc auto-tpe">
-                <div class="acc-doc-stripe">
-                  <div class="acc-doc-bar"></div>
-                  <div class="acc-doc-main">
-                    <div class="acc-doc-top">
-                      <div><span class="acc-tipo-badge">Auto TPE</span><span class="acc-doc-num">Nº {{ auto.numero|default:"S/N" }}</span></div>
-                      <span class="acc-doc-fecha">📅 {{ auto.fecha|date:"d/m/Y"|default:"—" }}</span>
+                  <!-- STATS -->
+                  {% if estado %}
+                  <div class="stats-grid">
+                    <div class="stat-box">
+                      <div class="stat-number">{{ estado.total_sumarios }}</div>
+                      <div class="stat-label">Sumarios</div>
                     </div>
-                    <div class="acc-doc-campos">
-                      <div><span class="k">Disposición</span><span class="v">{{ auto.get_tipo_display|default:"—" }}</span></div>
-                      <div><span class="k">Notificación</span><span class="v">{% if auto.notificacion %}<span
-                            class="acc-chip-ok">{{ auto.notificacion.get_tipo_display }}</span>{% else %}<span
-                            class="acc-chip-pen">Pendiente</span>{% endif %}</span></div>
-                      {% with docs=auto.documentos.all %}{% if docs %}<div class="acc-doc-links"><span
-                          class="k">Archivo</span><a href="{{ docs.0.archivo.url }}" target="_blank"
-                          title="Ver PDF">📥</a></div>{% endif %}{% endwith %}
+                    <div class="stat-box">
+                      <div class="stat-number">{{ estado.total_resoluciones }}</div>
+                      <div class="stat-label">Resoluciones</div>
+                    </div>
+                    <div class="stat-box">
+                      <div class="stat-number">{{ estado.total_autos_tpe }}</div>
+                      <div class="stat-label">Autos TPE</div>
                     </div>
                   </div>
+                  {% endif %}
+
+                  <!-- ACTUADOS POR SUMARIO (acordeones plegables, estilo panel SIM) -->
+                  {% if sumarios_con_docs %}
+                  <div class="actuados-container">
+                    <h3 class="actuados-section-title">📋 Actuados por Sumario y/o Solicitud</h3>
+
+                    {% for grupo in sumarios_con_docs %}
+                    {% with sim=grupo.sim %}
+                    <div class="sim-accordion">
+
+                      <!-- Cabecera plegable -->
+                      <div class="sim-acc-header" onclick="toggleSumAcc(this)">
+                        <div style="flex:1;min-width:0;">
+                          <div class="codigo"><a href="{% url 'detalles_sim' sim.id %}" class="sim-acc-codigo-link"
+                              onclick="event.stopPropagation();" title="Ver detalles del sumario {{ sim.codigo }}">{{ sim.codigo }}</a> — {{ sim.get_tipo_display }}{% if sim.version > 1 %} <span
+                              class="sim-acc-badge" style="background:#f59e0b;color:#1a1a1a;">v{{ sim.version }}
+                              REAPERTURA</span>{% endif %}</div>
+                          <div class="sub">
+                            {% if "CONCLUIDO" in sim.estado or sim.estado == "PROCESO_EJECUTADO" %}
+                            <span class="sim-acc-estado concluido">{{ sim.get_estado_display }}</span>
+                            {% if sim.fase %}<span class="sim-acc-fase concluido">{{ sim.get_fase_display }}</span>{% endif %}
+                            {% else %}
+                            <span class="sim-acc-estado pendiente">{{ sim.get_estado_display }}</span>
+                            {% if sim.fase %}<span class="sim-acc-fase pendiente">{{ sim.get_fase_display }}</span>{% endif %}
+                            {% endif %}
+                            {% if sim.resumen %}<div class="sim-acc-resumen" title="{{ sim.resumen }}">{{ sim.resumen|truncatewords:25 }}</div>{% endif %}
+                          </div>
+                        </div>
+                        <div class="sim-acc-badges">
+                          {% if grupo.resoluciones %}<span class="sim-acc-badge">{{ grupo.resoluciones|length }}
+                            Resolución</span>{% endif %}
+                          {% if grupo.rrs %}<span class="sim-acc-badge">{{ grupo.rrs|length }} Reconsideración</span>{% endif %}
+                          {% if grupo.autos_tpe %}<span class="sim-acc-badge">{{ grupo.autos_tpe|length }} Auto
+                            TPE</span>{% endif %}
+                          {% if grupo.has_tsp %}<span class="sim-acc-badge">Apelación TSP</span>{% endif %}
+                          {% if not grupo.resoluciones and not grupo.rrs and not grupo.autos_tpe and not grupo.has_tsp %}<span class="sim-acc-badge empty">Sin actuados</span>{% endif %}
+                        </div>
+                        <span class="sim-acc-caret">▾</span>
+                      </div>
+
+                      <!-- Cuerpo plegable -->
+                      <div class="sim-acc-body">
+
+                        <!-- Metadatos del sumario -->
+                        <div class="sim-acc-meta">
+                          <div><span class="k">Objeto</span><span class="v">{{ sim.objeto|default:"—" }}</span></div>
+                          <div><span class="k">Fecha Ingreso</span><span class="v">{{ sim.fecha_ingreso|date:"d/m/Y"|default:"N/A" }}</span></div>
+                          <div><span class="k">Fase</span><span class="v">{% include "tpe_app/buscador/_fase_badge.html" %}</span></div>
+                          {% if sim.resumen %}<div style="grid-column:1/-1;"><span class="k">Resumen</span><span
+                              class="v" style="font-weight:500;">{{ sim.resumen|truncatewords:30 }}</span></div>{% endif %}
+                        </div>
+
+                        {% if not grupo.resoluciones and not grupo.rrs and not grupo.autos_tpe and not grupo.has_tsp %}
+                        <div class="sin-actuados" style="margin:0;">Sin actuados registrados para este sumario.</div>
+                        {% else %}
+
+                        <!-- ── Paneles TPE (izq) · TSP (der) ── -->
+                        <div class="acc-panels{% if grupo.has_tsp %} two-col{% endif %}">
+
+                          <!-- ── Panel TPE ── -->
+                          <div class="acc-panel">
+                            <div class="acc-panel-head" style="background:linear-gradient(135deg,#1e3a5f,#2d5282);">🏛️
+                              Actuados TPE
+                            </div>
+                            <div class="acc-panel-body">
+
+                              {% if not grupo.resoluciones and not grupo.rrs and not grupo.autos_tpe %}
+                              <p style="margin:0;color:#9ca3af;font-style:italic;font-size:.82rem;">Sin actuados TPE
+                                registrados.</p>
+                              {% endif %}
+
+                              {# — Resoluciones — #}
+                              {% if grupo.resoluciones %}
+                              <div class="acc-sep">Resoluciones</div>
+                              {% for res in grupo.resoluciones %}
+                              <div class="acc-doc res">
+                                <div class="acc-doc-stripe">
+                                  <div class="acc-doc-bar"></div>
+                                  <div class="acc-doc-main">
+                                    <div class="acc-doc-top">
+                                      <div><span class="acc-tipo-badge">Resolución</span><span class="acc-doc-num">Nº {{ res.numero|default:"S/N" }}</span></div>
+                                      <span class="acc-doc-fecha">📅 {{ res.fecha|date:"d/m/Y"|default:"—" }}</span>
+                                    </div>
+                                    <div class="acc-doc-campos">
+                                      <div><span class="k">Tipo</span><span class="v">{{ res.get_tipo_display|default:"—" }}</span>
+                                      </div>
+                                      <div><span class="k">Notificación</span><span class="v">{% if res.notificacion %}<span class="acc-chip-ok">{{ res.notificacion.get_tipo_display }} — {{ res.notificacion.fecha|date:"d/m/Y" }}</span>{% else %}<span
+                                            class="acc-chip-pen">Pendiente</span>{% endif %}</span></div>
+                                      {% with docs=res.documentos.all %}{% if docs %}<div class="acc-doc-links"><span
+                                          class="k">Archivo</span><a href="{{ docs.0.archivo.url }}" target="_blank"
+                                          title="Ver PDF">📥</a></div>{% endif %}{% endwith %}
+                                    </div>
+                                  </div>
+                                </div>
+                                {% if res.texto %}<div class="acc-resolutiva"><span class="lbl">Resolutiva</span>{{ res.texto }}</div>{% endif %}
+                              </div>
+                              {% for memo in res.memorandums.all %}
+                              <div class="acc-doc memo">
+                                <div class="acc-doc-stripe">
+                                  <div class="acc-doc-bar"></div>
+                                  <div class="acc-doc-main">
+                                    <div class="acc-doc-top">
+                                      <div><span class="acc-tipo-badge"
+                                          style="background:var(--doc-color);">Memorándum</span><span
+                                          class="acc-doc-num">Nº {{ memo.numero }}</span></div><span
+                                        class="acc-doc-fecha">📅 {{ memo.fecha|date:"d/m/Y"|default:"—" }}</span>
+                                    </div>
+                                    <div class="acc-doc-campos">
+                                      <div><span class="k">Entrega</span><span class="v">{% if memo.fecha_entrega %}<span class="acc-chip-ok">{{ memo.fecha_entrega|date:"d/m/Y" }}</span>{% else %}<span class="acc-chip-pen">Sin entrega</span>{% endif %}</span></div>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                              {% endfor %}
+                              {% endfor %}
+                              {% endif %}
+
+                              {# — Recursos de Reconsideración — #}
+                              {% if grupo.rrs %}
+                              <div class="acc-sep">Recursos de Reconsideración</div>
+                              {% for rr in grupo.rrs %}
+                              <div class="acc-doc rr">
+                                <div class="acc-doc-stripe">
+                                  <div class="acc-doc-bar"></div>
+                                  <div class="acc-doc-main">
+                                    <div class="acc-doc-top">
+                                      <div><span class="acc-tipo-badge">Reconsideración</span><span
+                                          class="acc-doc-num">Nº {{ rr.numero|default:"S/N" }}</span></div>
+                                      <span class="acc-doc-fecha">📅 {{ rr.fecha|date:"d/m/Y"|default:"—" }}</span>
+                                    </div>
+                                    <div class="acc-doc-campos">
+                                      <div><span class="k">Tipo</span><span class="v">{{ rr.get_tipo_display|default:"—" }}</span></div>
+                                      <div><span class="k">Notificación</span><span class="v">{% if rr.notificacion %}<span class="acc-chip-ok">{{ rr.notificacion.get_tipo_display }} — {{ rr.notificacion.fecha|date:"d/m/Y" }}</span>{% else %}<span
+                                            class="acc-chip-pen">Pendiente</span>{% endif %}</span></div>
+                                      {% with docs=rr.documentos.all %}{% if docs %}<div class="acc-doc-links"><span
+                                          class="k">Archivo</span><a href="{{ docs.0.archivo.url }}" target="_blank"
+                                          title="Ver PDF">📥</a></div>{% endif %}{% endwith %}
+                                    </div>
+                                  </div>
+                                </div>
+                                {% if rr.texto %}<div class="acc-resolutiva"><span class="lbl">Resolutiva</span>{{ rr.texto }}</div>{% endif %}
+                              </div>
+                              {% for memo in rr.memorandums.all %}
+                              <div class="acc-doc memo">
+                                <div class="acc-doc-stripe">
+                                  <div class="acc-doc-bar"></div>
+                                  <div class="acc-doc-main">
+                                    <div class="acc-doc-top">
+                                      <div><span class="acc-tipo-badge"
+                                          style="background:var(--doc-color);">Memorándum</span><span
+                                          class="acc-doc-num">Nº {{ memo.numero }}</span></div><span
+                                        class="acc-doc-fecha">📅 {{ memo.fecha|date:"d/m/Y"|default:"—" }}</span>
+                                    </div>
+                                    <div class="acc-doc-campos">
+                                      <div><span class="k">Entrega</span><span class="v">{% if memo.fecha_entrega %}<span class="acc-chip-ok">{{ memo.fecha_entrega|date:"d/m/Y" }}</span>{% else %}<span class="acc-chip-pen">Sin entrega</span>{% endif %}</span></div>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                              {% endfor %}
+                              {% endfor %}
+                              {% endif %}
+
+                              {# — Autos TPE — #}
+                              {% if grupo.autos_tpe %}
+                              <div class="acc-sep">Autos TPE</div>
+                              {% for auto in grupo.autos_tpe %}
+                              <div class="acc-doc auto-tpe">
+                                <div class="acc-doc-stripe">
+                                  <div class="acc-doc-bar"></div>
+                                  <div class="acc-doc-main">
+                                    <div class="acc-doc-top">
+                                      <div><span class="acc-tipo-badge">Auto TPE</span><span class="acc-doc-num">Nº {{ auto.numero|default:"S/N" }}</span></div>
+                                      <span class="acc-doc-fecha">📅 {{ auto.fecha|date:"d/m/Y"|default:"—" }}</span>
+                                    </div>
+                                    <div class="acc-doc-campos">
+                                      <div><span class="k">Disposición</span><span class="v">{{ auto.get_tipo_display|default:"—" }}</span></div>
+                                      <div><span class="k">Notificación</span><span class="v">{% if auto.notificacion %}<span class="acc-chip-ok">{{ auto.notificacion.get_tipo_display }}</span>{% else %}<span class="acc-chip-pen">Pendiente</span>{% endif %}</span></div>
+                                      {% with docs=auto.documentos.all %}{% if docs %}<div class="acc-doc-links"><span
+                                          class="k">Archivo</span><a href="{{ docs.0.archivo.url }}" target="_blank"
+                                          title="Ver PDF">📥</a></div>{% endif %}{% endwith %}
+                                    </div>
+                                  </div>
+                                </div>
+                                {% if auto.texto %}<div class="acc-resolutiva"><span class="lbl">Resolutiva</span>{{ auto.texto }}</div>
+                                {% endif %}
+                              </div>
+                              {% for memo in auto.memorandums.all %}
+                              <div class="acc-doc memo">
+                                <div class="acc-doc-stripe">
+                                  <div class="acc-doc-bar"></div>
+                                  <div class="acc-doc-main">
+                                    <div class="acc-doc-top">
+                                      <div><span class="acc-tipo-badge" style="background:var(--doc-color);">Memorándum
+                                          Ejecutoria</span><span class="acc-doc-num">Nº {{ memo.numero }}</span></div>
+                                      <span class="acc-doc-fecha">📅 {{ memo.fecha|date:"d/m/Y"|default:"—" }}</span>
+                                    </div>
+                                    <div class="acc-doc-campos">
+                                      <div><span class="k">Entrega</span><span class="v">{% if memo.fecha_entrega %}<span class="acc-chip-ok">{{ memo.fecha_entrega|date:"d/m/Y" }}</span>{% else %}<span class="acc-chip-pen">Pendiente</span>{% endif %}</span></div>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                              {% endfor %}
+                              {% endfor %}
+                              {% endif %}
+
+                            </div>
+                          </div>
+
+                          {# ── Panel TSP ── #}
+                          {% if grupo.has_tsp %}
+                          <div class="acc-panel">
+                            <div class="acc-panel-head" style="background:#3e3c3b;">⚖️ Actuados TSP</div>
+                            <div class="acc-panel-body">
+
+                              {% if grupo.apelaciones_tsp %}
+                              <div class="acc-sep">Recursos de Apelación al TSP</div>
+                              {% for rap in grupo.apelaciones_tsp %}
+                              <div class="acc-doc rap">
+                                <div class="acc-doc-stripe">
+                                  <div class="acc-doc-bar"></div>
+                                  <div class="acc-doc-main">
+                                    <div class="acc-doc-top">
+                                      <div><span class="acc-tipo-badge">Apelación al TSP</span></div>
+                                      <span class="acc-doc-fecha">📅 {{ rap.fecha_presentacion|date:"d/m/Y"|default:"—" }}</span>
+                                    </div>
+                                    <div class="acc-doc-campos">
+                                      {% if rap.numero_oficio %}<div><span class="k">Oficio</span><span class="v">{{ rap.numero_oficio }}</span></div>{% endif %}
+                                      {% if rap.fecha_oficio %}<div><span class="k">Fecha Oficio</span><span
+                                          class="v">{{ rap.fecha_oficio|date:"d/m/Y" }}</span></div>{% endif %}
+                                      {% with docs=rap.documentos.all %}{% if docs %}<div class="acc-doc-links"><span
+                                          class="k">Archivo</span><a href="{{ docs.0.archivo.url }}" target="_blank"
+                                          title="Ver PDF">📥</a></div>{% endif %}{% endwith %}
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                              {% endfor %}
+                              {% endif %}
+
+                              {% if grupo.tsp_raee %}
+                              <div class="acc-sep">Recurso de Aclaración, Explicación y Enmienda</div>
+                              {% for actuado in grupo.tsp_raee %}
+                              <div class="acc-doc raee">
+                                <div class="acc-doc-stripe">
+                                  <div class="acc-doc-bar"></div>
+                                  <div class="acc-doc-main">
+                                    <div class="acc-doc-top">
+                                      <div><span class="acc-tipo-badge">{{ actuado.get_instancia_display }}</span><span
+                                          class="acc-doc-num">Nº {{ actuado.numero|default:"S/N" }}</span></div>
+                                      <span class="acc-doc-fecha">📅 {{ actuado.fecha|date:"d/m/Y"|default:"—" }}</span>
+                                    </div>
+                                    <div class="acc-doc-campos">
+                                      {% if actuado.tipo %}<div><span class="k">Tipo</span><span class="v">{{ actuado.get_tipo_display }}</span></div>{% endif %}
+                                      <div><span class="k">Notificación</span><span class="v">{% if actuado.notificacion %}<span class="acc-chip-ok">{{ actuado.notificacion.get_tipo_display }} — {{ actuado.notificacion.fecha|date:"d/m/Y" }}</span>{% else %}<span
+                                            class="acc-chip-pen">Pendiente</span>{% endif %}</span></div>
+                                      {% with docs=actuado.documentos.all %}{% if docs %}<div class="acc-doc-links">
+                                        <span class="k">Archivo</span><a href="{{ docs.0.archivo.url }}" target="_blank"
+                                          title="Ver PDF">📥</a></div>{% endif %}{% endwith %}
+                                    </div>
+                                  </div>
+                                </div>
+                                {% if actuado.texto %}<div class="acc-resolutiva"><span class="lbl">Resolutiva</span>{{ actuado.texto }}
+                                </div>{% endif %}
+                              </div>
+                              {% endfor %}
+                              {% endif %}
+
+                              {% if grupo.tsp_nulidad %}
+                              <div class="acc-sep">Recurso de Nulidad</div>
+                              {% for actuado in grupo.tsp_nulidad %}
+                              <div class="acc-doc auto-tsp">
+                                <div class="acc-doc-stripe">
+                                  <div class="acc-doc-bar"></div>
+                                  <div class="acc-doc-main">
+                                    <div class="acc-doc-top">
+                                      <div><span class="acc-tipo-badge">{{ actuado.get_instancia_display }}</span><span
+                                          class="acc-doc-num">Nº {{ actuado.numero|default:"S/N" }}</span></div>
+                                      <span class="acc-doc-fecha">📅 {{ actuado.fecha|date:"d/m/Y"|default:"—" }}</span>
+                                    </div>
+                                    <div class="acc-doc-campos">
+                                      {% if actuado.tipo %}<div><span class="k">Tipo</span><span class="v">{{ actuado.get_tipo_display }}</span></div>{% endif %}
+                                      <div><span class="k">Notificación</span><span class="v">{% if actuado.notificacion %}<span class="acc-chip-ok">{{ actuado.notificacion.get_tipo_display }} — {{ actuado.notificacion.fecha|date:"d/m/Y" }}</span>{% else %}<span
+                                            class="acc-chip-pen">Pendiente</span>{% endif %}</span></div>
+                                      {% with docs=actuado.documentos.all %}{% if docs %}<div class="acc-doc-links">
+                                        <span class="k">Archivo</span><a href="{{ docs.0.archivo.url }}" target="_blank"
+                                          title="Ver PDF">📥</a></div>{% endif %}{% endwith %}
+                                    </div>
+                                  </div>
+                                </div>
+                                {% if actuado.texto %}<div class="acc-resolutiva"><span class="lbl">Resolutiva</span>{{ actuado.texto }}
+                                </div>{% endif %}
+                              </div>
+                              {% endfor %}
+                              {% endif %}
+
+                              {% if grupo.tsp_auto %}
+                              <div class="acc-sep">Autos del TSP</div>
+                              {% for actuado in grupo.tsp_auto %}
+                              <div class="acc-doc auto-tsp">
+                                <div class="acc-doc-stripe">
+                                  <div class="acc-doc-bar"></div>
+                                  <div class="acc-doc-main">
+                                    <div class="acc-doc-top">
+                                      <div><span class="acc-tipo-badge">{{ actuado.get_instancia_display }}</span><span
+                                          class="acc-doc-num">Nº {{ actuado.numero|default:"S/N" }}</span></div>
+                                      <span class="acc-doc-fecha">📅 {{ actuado.fecha|date:"d/m/Y"|default:"—" }}</span>
+                                    </div>
+                                    <div class="acc-doc-campos">
+                                      {% if actuado.tipo %}<div><span class="k">Tipo</span><span class="v">{{ actuado.get_tipo_display }}</span></div>{% endif %}
+                                      <div><span class="k">Notificación</span><span class="v">{% if actuado.notificacion %}<span class="acc-chip-ok">{{ actuado.notificacion.get_tipo_display }} — {{ actuado.notificacion.fecha|date:"d/m/Y" }}</span>{% else %}<span
+                                            class="acc-chip-pen">Pendiente</span>{% endif %}</span></div>
+                                      {% with docs=actuado.documentos.all %}{% if docs %}<div class="acc-doc-links">
+                                        <span class="k">Archivo</span><a href="{{ docs.0.archivo.url }}" target="_blank"
+                                          title="Ver PDF">📥</a></div>{% endif %}{% endwith %}
+                                    </div>
+                                  </div>
+                                </div>
+                                {% if actuado.texto %}<div class="acc-resolutiva"><span class="lbl">Resolutiva</span>{{ actuado.texto }}
+                                </div>{% endif %}
+                              </div>
+                              {% endfor %}
+                              {% endif %}
+
+                            </div>
+                          </div>
+                          {% endif %}
+
+                        </div><!-- /acc-panels -->
+
+                        {% endif %}{# fin: tiene actuados #}
+                      </div><!-- /sim-acc-body -->
+                    </div><!-- /sim-accordion -->
+                    {% endwith %}
+                    {% endfor %}
+                  </div>
+                  {% endif %}
+
+
                 </div>
-                {% if auto.texto %}<div class="acc-resolutiva"><span class="lbl">Resolutiva</span>{{ auto.texto }}</div>
+
+                {% elif resultados_pm %}
+                <!-- MÚLTIPLES RESULTADOS DE PM -->
+                <div class="results-section">
+                  <div class="section-title">
+                    👥 Personas encontradas
+                    <span class="result-badge">{{ total_pm }}</span>
+                  </div>
+
+                  <div class="pm-cards">
+                    {% for pm in resultados_pm %}
+                    <div class="pm-card" onclick="window.location.href='?pm_id={{ pm.id }}'">
+                      <div class="pm-card-header">
+                        <!-- Foto o avatar con iniciales -->
+                        <div style="margin-bottom: 0.75rem;">
+                          {% if pm.foto %}
+                          <img src="{{ pm.foto.url }}" alt="Foto"
+                            style="width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 2px solid #185FA5; margin: 0 auto; display: block;">
+                          {% else %}
+                          <div
+                            style="width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(135deg, #1e3c72, #2a5298); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; font-weight: 700; color: #fff; margin: 0 auto;">
+                            {{ pm.nombre|first }}{{ pm.paterno|first }}
+                          </div>
+                          {% endif %}
+                        </div>
+                        <h3>{{ pm.nombre }} {{ pm.paterno }}{% if pm.materno %} {{ pm.materno }}{% endif %}</h3>
+                        <p><strong>{{ pm.get_grado_display|default:"N/A" }}</strong></p>
+                        {% if pm.especialidad %}<p style="font-size: 0.78rem; color: #185FA5; margin: 2px 0;">{{ pm.especialidad }}</p>
+                        {% endif %}
+                      </div>
+                      <div class="pm-card-body">
+                        <div class="info-row">
+                          <span class="label">CI:</span>
+                          <span class="value">{{ pm.ci|default:"—" }}</span>
+                        </div>
+                        <div class="info-row">
+                          <span class="label">Arma:</span>
+                          <span class="value">{{ pm.get_arma_display|default:"N/A" }}</span>
+                        </div>
+                        <div class="info-row">
+                          <span class="label">Escalafón:</span>
+                          <span class="value">{{ pm.get_escalafon_display|default:"N/A" }}</span>
+                        </div>
+                        <div class="info-row">
+                          <span class="label">Estado:</span>
+                          <span class="value">{{ pm.get_estado_display }}</span>
+                        </div>
+                      </div>
+                    </div>
+                    {% endfor %}
+                  </div>
+                </div>
                 {% endif %}
-              </div>
-              {% for memo in auto.memorandums.all %}
-              <div class="acc-doc memo">
-                <div class="acc-doc-stripe">
-                  <div class="acc-doc-bar"></div>
-                  <div class="acc-doc-main">
-                    <div class="acc-doc-top">
-                      <div><span class="acc-tipo-badge" style="background:var(--doc-color);">Memorándum
-                          Ejecutoria</span><span class="acc-doc-num">Nº {{ memo.numero }}</span></div><span
-                        class="acc-doc-fecha">📅 {{ memo.fecha|date:"d/m/Y"|default:"—" }}</span>
-                    </div>
-                    <div class="acc-doc-campos">
-                      <div><span class="k">Entrega</span><span class="v">{% if memo.fecha_entrega %}<span
-                            class="acc-chip-ok">{{ memo.fecha_entrega|date:"d/m/Y" }}</span>{% else %}<span
-                            class="acc-chip-pen">Pendiente</span>{% endif %}</span></div>
-                    </div>
+
+                <!-- SUMARIOS RESULTADOS -->
+                {% if resultados_sim %}
+                <div class="results-section">
+                  <div class="section-title">
+                    📋 Sumarios encontrados
+                    <span class="result-badge">{{ total_sim }}</span>
                   </div>
+
+                  <table class="sim-table">
+                    <thead>
+                      <tr>
+                        <th>Código DJE</th>
+                        <th>Militares</th>
+                        <th>Tipo</th>
+                        <th>Resumen</th>
+                        <th>Fecha Ingreso</th>
+                        <th>Estado</th>
+                        <th>Fase</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for sim in resultados_sim %}
+                      <tr>
+                        <td class="sim-codigo"><a href="{% url 'detalles_sim' sim.id %}"
+                            style="color: #185FA5; text-decoration: underline; cursor: pointer; font-weight: 700;">{{ sim.codigo }}</a>
+                        </td>
+                        <td>
+                          {% for ps in sim.pm_sim_set.all %}
+                          <div style="font-size: 0.85rem; margin-bottom: 4px;">
+                            <span class="badge {% if ps.esta_concluido %}bg-success{% else %}text-dark{% endif %}"
+                              style="{% if not ps.esta_concluido %}background:#f59e0b;{% endif %}font-size:0.68rem;">
+                              {{ ps.get_estado_display }}{% if ps.fase %} — {{ ps.get_fase_display }}{% endif %}
+                            </span>
+                            {{ ps.pm.get_grado_display|default:ps.pm.grado }}{% if ps.pm.especialidad %} {{ ps.pm.especialidad }}{% endif %} {{ ps.pm.nombre }} {{ ps.pm.paterno }}{% if ps.pm.materno %} {{ ps.pm.materno }}{% endif %}
+                          </div>
+                          {% empty %}
+                          <span style="color: #999;">—</span>
+                          {% endfor %}
+                        </td>
+                        <td>{{ sim.get_tipo_display|truncatewords:2 }}</td>
+                        <td>{{ sim.resumen|truncatewords:8 }}</td>
+                        <td>{{ sim.fecha_ingreso|date:"d/m/Y"|default:"N/A" }}</td>
+                        <td>{{ sim.get_estado_display }}</td>
+                        <td>{% include "tpe_app/buscador/_fase_badge.html" %}</td>
+                      </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
                 </div>
-              </div>
-              {% endfor %}
-              {% endfor %}
-              {% endif %}
+                {% endif %}
 
-            </div>
-          </div>
-
-          {# ── Panel TSP ── #}
-          {% if grupo.has_tsp %}
-          <div class="acc-panel">
-            <div class="acc-panel-head" style="background:#3e3c3b;">⚖️ Actuados TSP</div>
-            <div class="acc-panel-body">
-
-              {% if grupo.apelaciones_tsp %}
-              <div class="acc-sep">Recursos de Apelación al TSP</div>
-              {% for rap in grupo.apelaciones_tsp %}
-              <div class="acc-doc rap">
-                <div class="acc-doc-stripe">
-                  <div class="acc-doc-bar"></div>
-                  <div class="acc-doc-main">
-                    <div class="acc-doc-top">
-                      <div><span class="acc-tipo-badge">Apelación al TSP</span></div>
-                      <span class="acc-doc-fecha">📅 {{ rap.fecha_presentacion|date:"d/m/Y"|default:"—" }}</span>
-                    </div>
-                    <div class="acc-doc-campos">
-                      {% if rap.numero_oficio %}<div><span class="k">Oficio</span><span class="v">{{ rap.numero_oficio }}</span></div>{% endif %}
-                      {% if rap.fecha_oficio %}<div><span class="k">Fecha Oficio</span><span class="v">{{ rap.fecha_oficio|date:"d/m/Y" }}</span></div>{% endif %}
-                      {% with docs=rap.documentos.all %}{% if docs %}<div class="acc-doc-links"><span
-                          class="k">Archivo</span><a href="{{ docs.0.archivo.url }}" target="_blank"
-                          title="Ver PDF">📥</a></div>{% endif %}{% endwith %}
-                    </div>
-                  </div>
+                <!-- NO RESULTADOS -->
+                {% if tiene_busqueda and not personal_seleccionado and not resultados_pm and not resultados_sim %}
+                <div class="empty-state">
+                  <p>🔍 No se encontraron resultados para la búsqueda ingresada</p>
+                  <p style="color: #ccc; font-size: 0.9rem;">Intenta buscar con otro término</p>
                 </div>
-              </div>
-              {% endfor %}
-              {% endif %}
-
-              {% if grupo.tsp_raee %}
-              <div class="acc-sep">Recurso de Aclaración, Explicación y Enmienda</div>
-              {% for actuado in grupo.tsp_raee %}
-              <div class="acc-doc raee">
-                <div class="acc-doc-stripe">
-                  <div class="acc-doc-bar"></div>
-                  <div class="acc-doc-main">
-                    <div class="acc-doc-top">
-                      <div><span class="acc-tipo-badge">{{ actuado.get_instancia_display }}</span><span
-                          class="acc-doc-num">Nº {{ actuado.numero|default:"S/N" }}</span></div>
-                      <span class="acc-doc-fecha">📅 {{ actuado.fecha|date:"d/m/Y"|default:"—" }}</span>
-                    </div>
-                    <div class="acc-doc-campos">
-                      {% if actuado.tipo %}<div><span class="k">Tipo</span><span class="v">{{ actuado.get_tipo_display }}</span></div>{% endif %}
-                      <div><span class="k">Notificación</span><span class="v">{% if actuado.notificacion %}<span
-                            class="acc-chip-ok">{{ actuado.notificacion.get_tipo_display }} — {{ actuado.notificacion.fecha|date:"d/m/Y" }}</span>{% else %}<span
-                            class="acc-chip-pen">Pendiente</span>{% endif %}</span></div>
-                      {% with docs=actuado.documentos.all %}{% if docs %}<div class="acc-doc-links"><span
-                          class="k">Archivo</span><a href="{{ docs.0.archivo.url }}" target="_blank"
-                          title="Ver PDF">📥</a></div>{% endif %}{% endwith %}
-                    </div>
-                  </div>
+                {% elif promocion and not personal_seleccionado and not resultados_pm %}
+                <div class="empty-state">
+                  <p>🔍 No se encontraron militares egresados en {{ promocion }}</p>
+                  <p style="color: #ccc; font-size: 0.9rem;">Intenta con otro año</p>
                 </div>
-                {% if actuado.texto %}<div class="acc-resolutiva"><span class="lbl">Resolutiva</span>{{ actuado.texto }}
-                </div>{% endif %}
-              </div>
-              {% endfor %}
-              {% endif %}
+                {% endif %}
 
-              {% if grupo.tsp_nulidad %}
-              <div class="acc-sep">Recurso de Nulidad</div>
-              {% for actuado in grupo.tsp_nulidad %}
-              <div class="acc-doc auto-tsp">
-                <div class="acc-doc-stripe">
-                  <div class="acc-doc-bar"></div>
-                  <div class="acc-doc-main">
-                    <div class="acc-doc-top">
-                      <div><span class="acc-tipo-badge">{{ actuado.get_instancia_display }}</span><span
-                          class="acc-doc-num">Nº {{ actuado.numero|default:"S/N" }}</span></div>
-                      <span class="acc-doc-fecha">📅 {{ actuado.fecha|date:"d/m/Y"|default:"—" }}</span>
-                    </div>
-                    <div class="acc-doc-campos">
-                      {% if actuado.tipo %}<div><span class="k">Tipo</span><span class="v">{{ actuado.get_tipo_display }}</span></div>{% endif %}
-                      <div><span class="k">Notificación</span><span class="v">{% if actuado.notificacion %}<span
-                            class="acc-chip-ok">{{ actuado.notificacion.get_tipo_display }} — {{ actuado.notificacion.fecha|date:"d/m/Y" }}</span>{% else %}<span
-                            class="acc-chip-pen">Pendiente</span>{% endif %}</span></div>
-                      {% with docs=actuado.documentos.all %}{% if docs %}<div class="acc-doc-links"><span
-                          class="k">Archivo</span><a href="{{ docs.0.archivo.url }}" target="_blank"
-                          title="Ver PDF">📥</a></div>{% endif %}{% endwith %}
-                    </div>
-                  </div>
+                <!-- INICIAL -->
+                {% if not tiene_busqueda and not promocion and not pm_id %}
+                <div class="empty-state">
+                  <p>Ingresa un código SIM, apellido paterno, apellido materno, nombres o promoción para comenzar</p>
+                  <p style="color: #ccc; font-size: 0.9rem;">Ejemplos: DJE-001/24 | PEREZ | QUISPE | DANIELA</p>
                 </div>
-                {% if actuado.texto %}<div class="acc-resolutiva"><span class="lbl">Resolutiva</span>{{ actuado.texto }}
-                </div>{% endif %}
-              </div>
-              {% endfor %}
-              {% endif %}
+                {% endif %}
 
-              {% if grupo.tsp_auto %}
-              <div class="acc-sep">Autos del TSP</div>
-              {% for actuado in grupo.tsp_auto %}
-              <div class="acc-doc auto-tsp">
-                <div class="acc-doc-stripe">
-                  <div class="acc-doc-bar"></div>
-                  <div class="acc-doc-main">
-                    <div class="acc-doc-top">
-                      <div><span class="acc-tipo-badge">{{ actuado.get_instancia_display }}</span><span
-                          class="acc-doc-num">Nº {{ actuado.numero|default:"S/N" }}</span></div>
-                      <span class="acc-doc-fecha">📅 {{ actuado.fecha|date:"d/m/Y"|default:"—" }}</span>
-                    </div>
-                    <div class="acc-doc-campos">
-                      {% if actuado.tipo %}<div><span class="k">Tipo</span><span class="v">{{ actuado.get_tipo_display }}</span></div>{% endif %}
-                      <div><span class="k">Notificación</span><span class="v">{% if actuado.notificacion %}<span
-                            class="acc-chip-ok">{{ actuado.notificacion.get_tipo_display }} — {{ actuado.notificacion.fecha|date:"d/m/Y" }}</span>{% else %}<span
-                            class="acc-chip-pen">Pendiente</span>{% endif %}</span></div>
-                      {% with docs=actuado.documentos.all %}{% if docs %}<div class="acc-doc-links"><span
-                          class="k">Archivo</span><a href="{{ docs.0.archivo.url }}" target="_blank"
-                          title="Ver PDF">📥</a></div>{% endif %}{% endwith %}
-                    </div>
-                  </div>
                 </div>
-                {% if actuado.texto %}<div class="acc-resolutiva"><span class="lbl">Resolutiva</span>{{ actuado.texto }}
-                </div>{% endif %}
-              </div>
-              {% endfor %}
-              {% endif %}
 
-            </div>
-          </div>
-          {% endif %}
+                <script>
+                  // Acordeón de sumarios en el resultado de búsqueda
+                  function toggleSumAcc(header) {
+                    header.classList.toggle('open');
+                    header.nextElementSibling.classList.toggle('open');
+                  }
+                  document.addEventListener('DOMContentLoaded', function () {
+                    var accs = document.querySelectorAll('.sim-acc-header');
+                    // Si solo hay un sumario, abrirlo automáticamente
+                    if (accs.length === 1) {
+                      accs[0].classList.add('open');
+                      accs[0].nextElementSibling.classList.add('open');
+                    }
+                  });
+                </script>
 
-        </div><!-- /acc-panels -->
-
-        {% endif %}{# fin: tiene actuados #}
-      </div><!-- /sim-acc-body -->
-    </div><!-- /sim-accordion -->
-    {% endwith %}
-    {% endfor %}
-  </div>
-  {% endif %}
-
-
-</div>
-
-{% elif resultados_pm %}
-<!-- MÚLTIPLES RESULTADOS DE PM -->
-<div class="results-section">
-  <div class="section-title">
-    👥 Personas encontradas
-    <span class="result-badge">{{ total_pm }}</span>
-  </div>
-
-  <div class="pm-cards">
-    {% for pm in resultados_pm %}
-    <div class="pm-card" onclick="window.location.href='?pm_id={{ pm.id }}'">
-      <div class="pm-card-header">
-        <!-- Foto o avatar con iniciales -->
-        <div style="margin-bottom: 0.75rem;">
-          {% if pm.foto %}
-          <img src="{{ pm.foto.url }}" alt="Foto"
-            style="width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 2px solid #185FA5; margin: 0 auto; display: block;">
-          {% else %}
-          <div
-            style="width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(135deg, #1e3c72, #2a5298); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; font-weight: 700; color: #fff; margin: 0 auto;">
-            {{ pm.nombre|first }}{{ pm.paterno|first }}
-          </div>
-          {% endif %}
-        </div>
-        <h3>{{ pm.nombre }} {{ pm.paterno }}{% if pm.materno %} {{ pm.materno }}{% endif %}</h3>
-        <p><strong>{{ pm.get_grado_display|default:"N/A" }}</strong></p>
-        {% if pm.especialidad %}<p style="font-size: 0.78rem; color: #185FA5; margin: 2px 0;">{{ pm.especialidad }}</p>
-        {% endif %}
-      </div>
-      <div class="pm-card-body">
-        <div class="info-row">
-          <span class="label">CI:</span>
-          <span class="value">{{ pm.ci|default:"—" }}</span>
-        </div>
-        <div class="info-row">
-          <span class="label">Arma:</span>
-          <span class="value">{{ pm.get_arma_display|default:"N/A" }}</span>
-        </div>
-        <div class="info-row">
-          <span class="label">Escalafón:</span>
-          <span class="value">{{ pm.get_escalafon_display|default:"N/A" }}</span>
-        </div>
-        <div class="info-row">
-          <span class="label">Estado:</span>
-          <span class="value">{{ pm.get_estado_display }}</span>
-        </div>
-      </div>
-    </div>
-    {% endfor %}
-  </div>
-</div>
-{% endif %}
-
-<!-- SUMARIOS RESULTADOS -->
-{% if resultados_sim %}
-<div class="results-section">
-  <div class="section-title">
-    📋 Sumarios encontrados
-    <span class="result-badge">{{ total_sim }}</span>
-  </div>
-
-  <table class="sim-table">
-    <thead>
-      <tr>
-        <th>Código DJE</th>
-        <th>Militares</th>
-        <th>Tipo</th>
-        <th>Resumen</th>
-        <th>Fecha Ingreso</th>
-        <th>Estado</th>
-        <th>Fase</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for sim in resultados_sim %}
-      <tr>
-        <td class="sim-codigo"><a href="{% url 'detalles_sim' sim.id %}"
-            style="color: #185FA5; text-decoration: underline; cursor: pointer; font-weight: 700;">{{ sim.codigo }}</a>
-        </td>
-        <td>
-          {% for ps in sim.pm_sim_set.all %}
-          <div style="font-size: 0.85rem; margin-bottom: 4px;">
-            <span class="badge {% if ps.esta_concluido %}bg-success{% else %}text-dark{% endif %}"
-                  style="{% if not ps.esta_concluido %}background:#f59e0b;{% endif %}font-size:0.68rem;">
-              {{ ps.get_estado_display }}{% if ps.fase %} — {{ ps.get_fase_display }}{% endif %}
-            </span>
-            {{ ps.pm.get_grado_display|default:ps.pm.grado }}{% if ps.pm.especialidad %} {{ ps.pm.especialidad }}{% endif %} {{ ps.pm.nombre }} {{ ps.pm.paterno }}{% if ps.pm.materno %} {{ ps.pm.materno }}{% endif %}
-          </div>
-          {% empty %}
-          <span style="color: #999;">—</span>
-          {% endfor %}
-        </td>
-        <td>{{ sim.get_tipo_display|truncatewords:2 }}</td>
-        <td>{{ sim.resumen|truncatewords:8 }}</td>
-        <td>{{ sim.fecha_ingreso|date:"d/m/Y"|default:"N/A" }}</td>
-        <td>{{ sim.get_estado_display }}</td>
-        <td>{% include "tpe_app/buscador/_fase_badge.html" %}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% endif %}
-
-<!-- NO RESULTADOS -->
-{% if tiene_busqueda and not personal_seleccionado and not resultados_pm and not resultados_sim %}
-<div class="empty-state">
-  <p>🔍 No se encontraron resultados para la búsqueda ingresada</p>
-  <p style="color: #ccc; font-size: 0.9rem;">Intenta buscar con otro término</p>
-</div>
-{% elif promocion and not personal_seleccionado and not resultados_pm %}
-<div class="empty-state">
-  <p>🔍 No se encontraron militares egresados en {{ promocion }}</p>
-  <p style="color: #ccc; font-size: 0.9rem;">Intenta con otro año</p>
-</div>
-{% endif %}
-
-<!-- INICIAL -->
-{% if not tiene_busqueda and not promocion and not pm_id %}
-<div class="empty-state">
-  <p>Ingresa un código SIM, apellido paterno, apellido materno, nombres o promoción para comenzar</p>
-  <p style="color: #ccc; font-size: 0.9rem;">Ejemplos: DJE-001/24 | PEREZ | QUISPE | DANIELA</p>
-</div>
-{% endif %}
-
-</div>
-
-<script>
-  // Acordeón de sumarios en el resultado de búsqueda
-  function toggleSumAcc(header) {
-    header.classList.toggle('open');
-    header.nextElementSibling.classList.toggle('open');
-  }
-  document.addEventListener('DOMContentLoaded', function () {
-    var accs = document.querySelectorAll('.sim-acc-header');
-    // Si solo hay un sumario, abrirlo automáticamente
-    if (accs.length === 1) {
-      accs[0].classList.add('open');
-      accs[0].nextElementSibling.classList.add('open');
-    }
-  });
-</script>
-
-{% endblock %}
+                {% endblock %}

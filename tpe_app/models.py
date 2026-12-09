@@ -127,6 +127,7 @@ def get_pendientes_ejecutoria():
             Resolucion.objects
             .filter(instancia='PRIMERA',
                     notificacion__isnull=False,
+                    notificacion__fecha__isnull=False,
                     sim__estado='PROCESO_EN_EL_TPE')
             .select_related('sim', 'pm', 'abogado', 'notificacion')
         )
@@ -137,7 +138,7 @@ def get_pendientes_ejecutoria():
     por_res = []
     for res in res_qs:
         fecha_limite = add_business_days(res.notificacion.fecha, 15)
-        if fecha_limite <= hoy:
+        if fecha_limite and fecha_limite <= hoy:
             res.fecha_limite = fecha_limite
             res.dias_vencido = (hoy - fecha_limite).days
             por_res.append(res)
@@ -147,6 +148,7 @@ def get_pendientes_ejecutoria():
         Resolucion.objects
         .filter(instancia='RECONSIDERACION',
                 notificacion__isnull=False,
+                notificacion__fecha__isnull=False,
                 sim__estado='PROCESO_EN_EL_TPE')
         .select_related('sim', 'pm', 'abogado', 'resolucion_origen', 'notificacion')
     )
@@ -154,7 +156,7 @@ def get_pendientes_ejecutoria():
     por_rr = []
     for rr in rr_qs:
         fecha_limite = add_business_days(rr.notificacion.fecha, 15)
-        if fecha_limite <= hoy:
+        if fecha_limite and fecha_limite <= hoy:
             rr.fecha_limite = fecha_limite
             rr.dias_vencido = (hoy - fecha_limite).days
             por_rr.append(rr)
